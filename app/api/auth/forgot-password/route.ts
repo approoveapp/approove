@@ -40,7 +40,14 @@ export async function POST(request: NextRequest) {
         locale: await getRequestLocale(),
       });
 
-      await sendEmail({ to: user.email, subject, html, text });
+      // A resposta continua genérica (não revela se a conta existe); a falha fica no log.
+      const emailResult = await sendEmail({ to: user.email, subject, html, text });
+      if (!emailResult.ok) {
+        console.error(
+          "[forgot-password] Reset email not sent:",
+          emailResult.skipped ? "email not configured" : emailResult.error
+        );
+      }
     }
 
     return NextResponse.json({

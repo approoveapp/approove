@@ -35,6 +35,7 @@ import {
   getAttachmentAspectRatio,
 } from "./post-material-form";
 import { resolveVersionSlides } from "@/lib/attachment-slides";
+import { localDateTimeToIso } from "@/lib/post-dates";
 import {
   getAttachmentVersionNumbers,
   isViewingHistoricalAttachment,
@@ -193,8 +194,17 @@ export function PostSlideEditable({
   };
 
   const handleSave = async () => {
+    // O campo datetime-local traz a hora local sem fuso; o servidor precisa do ISO.
+    const scheduledAt =
+      editData.scheduledAt === post.scheduledAt
+        ? post.scheduledAt
+        : localDateTimeToIso(editData.scheduledAt);
+    if (!scheduledAt) {
+      alert(tr("Confira a data e o horário da publicação.", "Check the post date and time."));
+      return;
+    }
     try {
-      await onPostUpdate(post.id, editData);
+      await onPostUpdate(post.id, { ...editData, scheduledAt });
       setEditing(false);
     } catch (error) {
       console.error("Failed to save:", error);
@@ -263,7 +273,11 @@ export function PostSlideEditable({
               <div className="flex flex-col gap-1">
                 <input
                   type="datetime-local"
-                  value={format(new Date(editData.scheduledAt), "yyyy-MM-dd'T'HH:mm")}
+                  value={
+                    Number.isNaN(new Date(editData.scheduledAt).getTime())
+                      ? ""
+                      : format(new Date(editData.scheduledAt), "yyyy-MM-dd'T'HH:mm")
+                  }
                   onChange={(e) => setEditData({ ...editData, scheduledAt: e.target.value })}
                   className="text-sm font-semibold px-2 py-1 border rounded bg-background"
                 />

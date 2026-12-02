@@ -11,6 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -42,6 +44,7 @@ import {
   Users,
   UserRound,
   Sparkles,
+  EyeOff,
 } from "lucide-react";
 import { ClientReviewersTab } from "@/components/client-reviewers-tab";
 import { PostHandoffDialog } from "@/components/post-handoff-dialog";
@@ -65,6 +68,8 @@ import { ImportFlow } from "@/components/import/import-flow";
 import { PostCalendar } from "@/components/post-calendar";
 import { PRODUCTION_STAGES } from "@/lib/production-stages";
 import { MediaThumb } from "@/components/media-thumb";
+import { localDateTimeToIso } from "@/lib/post-dates";
+import { summarizeClientRelease } from "@/lib/client-release";
 
 interface AttachmentVersionData {
   id: string;
@@ -185,6 +190,9 @@ export default function ClientDetailPage() {
   const [importNotice, setImportNotice] = useState<number | null>(null);
   const [calendarFocus, setCalendarFocus] = useState<string | null>(null);
   const [planDragOver, setPlanDragOver] = useState(false);
+  const [releaseDialogOpen, setReleaseDialogOpen] = useState(false);
+  const [releasing, setReleasing] = useState(false);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
   const planInputRef = useRef<HTMLInputElement>(null);
 
   const fetchTeamMembers = useCallback(async () => {
@@ -252,6 +260,36 @@ export default function ClientDetailPage() {
   const shareUrl = client && latestVersion && shareToken
     ? `${window.location.origin}/c/${client.slug}/${latestVersion.version}?t=${shareToken}`
     : null;
+
+  // O link do cliente só mostra o que está em "Pronto para cliente".
+  const clientRelease = summarizeClientRelease(posts);
+
+  const handleReleaseToClient = async () => {
+    if (!client || !latestVersion) return;
+    setReleasing(true);
+    setReleaseError(null);
+    try {
+      const res = await fetch(`/api/calendar/${client.slug}/${latestVersion.version}/posts/release`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          typeof data.error === "string"
+            ? data.error
+            : tr("Erro ao liberar publicações", "Unable to release posts")
+        );
+      }
+      setReleaseDialogOpen(false);
+      await fetchClient();
+    } catch (error) {
+      setReleaseError(
+        error instanceof Error ? error.message : tr("Erro ao liberar publicações", "Unable to release posts")
+      );
+    } finally {
+      setReleasing(false);
+    }
+  };
 
   const handleCopyLink = async () => {
     if (!shareUrl) return;
@@ -352,11 +390,17 @@ export default function ClientDetailPage() {
 
   const handleSavePost = async () => {
     if (!client || !latestVersion) return;
+    // O campo datetime-local traz a hora local sem fuso; o servidor precisa do ISO.
+    const scheduledAt = localDateTimeToIso(postForm.scheduledAt);
+    if (!scheduledAt) {
+      alert(tr("Confira a data e o horário da publicação.", "Check the post date and time."));
+      return;
+    }
     setPostSaving(true);
 
     try {
       const body = {
-        scheduledAt: postForm.scheduledAt,
+        scheduledAt,
         channel: postForm.channel,
         title: postForm.title,
         copyText: postForm.copyText,
@@ -712,6 +756,79 @@ export default function ClientDetailPage() {
           </Button>
         </div>
       )}
+
+      {/* Publicações que o link do cliente ainda não mostra */}
+      {clientRelease.hidden > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+          <EyeOff aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span className="flex-1 min-w-[240px] text-sm">
+            <strong className="font-semibold">
+              {clientRelease.hidden === posts.length
+                ? tr("O cliente ainda não vê nenhuma publicação.", "The client can't see any posts yet.")
+                : clientRelease.hidden === 1
+                  ? tr("1 publicação ainda não aparece para o cliente.", "1 post isn't visible to the client yet.")
+                  : tr(`${clientRelease.hidden} publicações ainda não aparecem para o cliente.`, `${clientRelease.hidden} posts aren't visible to the client yet.`)}
+            </strong>{" "}
+            {tr(
+              "O link do cliente só mostra o que está em “Pronto para cliente”.",
+              "The client link only shows posts marked “Ready for client”."
+            )}
+          </span>
+          {clientRelease.releasableIds.length > 0 && (
+            <Button
+              variant="outline"
+              className="h-10 rounded-xl border-amber-400 bg-background"
+              onClick={() => {
+                setReleaseError(null);
+                setReleaseDialogOpen(true);
+              }}
+            >
+              {clientRelease.releasableIds.length === 1
+                ? tr("Liberar 1 publicação", "Release 1 post")
+                : tr(`Liberar ${clientRelease.releasableIds.length} publicações`, `Release ${clientRelease.releasableIds.length} posts`)}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <Dialog open={releaseDialogOpen} onOpenChange={(open) => !releasing && setReleaseDialogOpen(open)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{tr("Liberar para o cliente?", "Release to the client?")}</DialogTitle>
+            <DialogDescription>
+              {clientRelease.releasableIds.length === 1
+                ? tr(
+                    "1 publicação com copy vai para “Pronto para cliente” e passa a aparecer no link do cliente.",
+                    "1 post with copy moves to “Ready for client” and shows up on the client link."
+                  )
+                : tr(
+                    `${clientRelease.releasableIds.length} publicações com copy vão para “Pronto para cliente” e passam a aparecer no link do cliente.`,
+                    `${clientRelease.releasableIds.length} posts with copy move to “Ready for client” and show up on the client link.`
+                  )}
+              {clientRelease.withoutCopy > 0 &&
+                " " +
+                  (clientRelease.withoutCopy === 1
+                    ? tr("1 publicação sem copy fica de fora.", "1 post without copy stays out.")
+                    : tr(
+                        `${clientRelease.withoutCopy} publicações sem copy ficam de fora.`,
+                        `${clientRelease.withoutCopy} posts without copy stay out.`
+                      ))}
+            </DialogDescription>
+          </DialogHeader>
+          {releaseError && (
+            <p role="alert" className="text-sm text-destructive">{releaseError}</p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReleaseDialogOpen(false)} disabled={releasing}>
+              {tr("Cancelar", "Cancel")}
+            </Button>
+            <Button onClick={handleReleaseToClient} disabled={releasing}>
+              {releasing && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {tr("Liberar", "Release")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Etapas de produção e aprovação do cliente */}
       {posts.length > 0 && (

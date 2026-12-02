@@ -248,6 +248,13 @@ export async function POST(
       text: emailContent.text,
     });
 
+    if (!emailResult.ok) {
+      console.error(
+        "[reviewers] Invite email not sent:",
+        emailResult.skipped ? "email not configured" : emailResult.error
+      );
+    }
+
     return NextResponse.json({
       reviewer,
       invite,

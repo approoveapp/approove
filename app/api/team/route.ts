@@ -196,11 +196,18 @@ export async function POST(request: NextRequest) {
       text: emailContent.text,
     });
 
-    if (emailResult.skipped) {
-      console.warn("[team] E-mail de convite não enviado (RESEND_API_KEY não configurada)");
+    if (!emailResult.ok) {
+      console.error(
+        "[team] Invite email not sent:",
+        emailResult.skipped ? "email not configured" : emailResult.error
+      );
     }
 
-    return NextResponse.json({ member: newMembership });
+    return NextResponse.json({
+      member: newMembership,
+      emailSent: emailResult.ok,
+      emailSkipped: emailResult.skipped ?? false,
+    });
   } catch (error) {
     const handled = apiErrorResponse(error, locale);
     if (handled) return handled;
