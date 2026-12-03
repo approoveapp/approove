@@ -4,7 +4,6 @@ import { getRequestLocale } from "@/lib/request-locale";
 import { prisma } from "@/lib/prisma";
 import { authorizeCalendarView, rolePermissions, touchInviteAccess } from "@/lib/share-access";
 import { attachmentVersionInclude } from "@/lib/attachment-slides";
-import { CLIENT_VISIBLE_PRODUCTION_STAGE } from "@/lib/client-content-boundary";
 import { serializeAgencyPost, serializeClientPost } from "@/lib/post-serializer";
 import { apiErrorResponse } from "@/lib/api-error";
 import { clientIp, enforceRateLimit } from "@/lib/rate-limit";
@@ -55,12 +54,11 @@ export async function GET(
       await touchInviteAccess(authResult.access.shareTokenId);
     }
 
+    // O cliente vê todos os posts da versão: mandar o link já é a decisão de mostrar.
+    // O que é interno (handoff, responsável, etapa) fica de fora no serializer.
     const posts = await prisma.postItem.findMany({
       where: {
         calendarVersionId: authResult.calendarVersionId,
-        ...(!authResult.isAgency && {
-          productionStage: CLIENT_VISIBLE_PRODUCTION_STAGE,
-        }),
       },
       include: authResult.isAgency ? agencyPostInclude : publicPostInclude,
       orderBy: {

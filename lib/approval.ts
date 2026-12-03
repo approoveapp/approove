@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
-import { CLIENT_VISIBLE_PRODUCTION_STAGE } from "@/lib/client-content-boundary";
+import { READY_FOR_CLIENT_STAGE } from "@/lib/production-stages";
 import type { ShareAccessContext } from "@/lib/share-access";
 import {
   type CreativeAttachmentSnapshot,
@@ -152,8 +152,8 @@ export async function recordPostStatusEvent(
 
 export function shouldRecordSubmittedForReview(previousStage: string, nextStage: string) {
   return (
-    nextStage === CLIENT_VISIBLE_PRODUCTION_STAGE &&
-    previousStage !== CLIENT_VISIBLE_PRODUCTION_STAGE
+    nextStage === READY_FOR_CLIENT_STAGE &&
+    previousStage !== READY_FOR_CLIENT_STAGE
   );
 }
 

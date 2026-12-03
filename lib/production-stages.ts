@@ -7,6 +7,9 @@ export const PRODUCTION_STAGES = [
 
 export type ProductionStage = (typeof PRODUCTION_STAGES)[number]["value"];
 
+/** Etapa final do fluxo interno. Não controla o que o cliente vê: o link mostra todos os posts. */
+export const READY_FOR_CLIENT_STAGE: ProductionStage = "ready_for_client";
+
 const STAGE_STYLES: Record<ProductionStage, string> = {
   draft_copy:
     "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-400",

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { isPostVisibleToClient } from "@/lib/client-content-boundary";
 import {
   CLIENT_POST_INTERNAL_KEYS,
   serializeCalendarPosts,
@@ -32,15 +31,6 @@ const basePost = {
   assignedBy: { id: "user-2", name: "Maria", email: "maria@ag.com" },
 };
 
-describe("client content boundary", () => {
-  it("hides internal production stages from clients", () => {
-    expect(isPostVisibleToClient("draft_copy")).toBe(false);
-    expect(isPostVisibleToClient("waiting_design")).toBe(false);
-    expect(isPostVisibleToClient("internal_review")).toBe(false);
-    expect(isPostVisibleToClient("ready_for_client")).toBe(true);
-  });
-});
-
 describe("serializeClientPost", () => {
   it("omits internal agency fields", () => {
     const serialized = serializeClientPost(basePost);
@@ -55,7 +45,7 @@ describe("serializeClientPost", () => {
 });
 
 describe("serializeCalendarPosts", () => {
-  it("returns only ready_for_client posts for clients", () => {
+  it("returns every post to clients, without internal fields", () => {
     const posts = [
       { ...basePost, id: "a", productionStage: "draft_copy" },
       { ...basePost, id: "b", productionStage: "waiting_design" },
@@ -64,9 +54,12 @@ describe("serializeCalendarPosts", () => {
     ];
 
     const clientPosts = serializeCalendarPosts(posts, false);
-    expect(clientPosts).toHaveLength(1);
-    expect(clientPosts[0].id).toBe("d");
-    expect(clientPosts[0]).not.toHaveProperty("handoffNote");
+    expect(clientPosts.map((post) => post.id)).toEqual(["a", "b", "c", "d"]);
+    for (const post of clientPosts) {
+      for (const key of CLIENT_POST_INTERNAL_KEYS) {
+        expect(post).not.toHaveProperty(key);
+      }
+    }
 
     const agencyPosts = serializeCalendarPosts(posts, true);
     expect(agencyPosts).toHaveLength(4);

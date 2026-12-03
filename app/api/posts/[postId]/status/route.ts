@@ -4,7 +4,7 @@ import { getRequestLocale } from "@/lib/request-locale";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { authorizeShareOrSession } from "@/lib/share-access";
-import { isPostVisibleToClient } from "@/lib/client-content-boundary";
+import { hasCopyForApproval } from "@/lib/approval-rules";
 import { apiErrorResponse } from "@/lib/api-error";
 import { clientIp, enforceRateLimit } from "@/lib/rate-limit";
 import {
@@ -61,10 +61,6 @@ export async function PATCH(
       );
     }
 
-    if (!authResult.isAgency && !isPostVisibleToClient(post.productionStage)) {
-      return NextResponse.json({ error: "Post not found" }, { status: 404 });
-    }
-
     if (!authResult.isAgency && !authResult.access?.permissions.canApprove) {
       return NextResponse.json(
         {
@@ -86,6 +82,21 @@ export async function PATCH(
             "Clientes podem aprovar ou solicitar ajustes",
             "Clients can only approve or request changes."
           ),
+        },
+        { status: 400 }
+      );
+    }
+
+    // Post sem copy pode ser visto e comentado, mas não aprovado (nem pela agência).
+    if (status === "approved" && !hasCopyForApproval(post.copyText)) {
+      return NextResponse.json(
+        {
+          error: localizedText(
+            locale,
+            "Esta publicação ainda não tem copy para aprovar.",
+            "This post doesn't have copy to approve yet."
+          ),
+          code: "APPROVAL_NEEDS_COPY",
         },
         { status: 400 }
       );

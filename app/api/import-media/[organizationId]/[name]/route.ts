@@ -7,7 +7,6 @@ import { privateImportPath } from "@/lib/import/private-media-url";
 import { sniffMedia } from "@/lib/file-sniff";
 import { apiErrorResponse } from "@/lib/api-error";
 import { getRequestLocale } from "@/lib/request-locale";
-import { CLIENT_VISIBLE_PRODUCTION_STAGE } from "@/lib/client-content-boundary";
 
 /** Same-origin bytes: never redirect the browser or provider to a private Blob URL. */
 export async function GET(request: NextRequest, {params}: {params:Promise<{organizationId:string;name:string}>}) {
@@ -19,9 +18,8 @@ export async function GET(request: NextRequest, {params}: {params:Promise<{organ
     if(token) {
       const access=await validateShareToken(token);
       if(!access.ok) return new NextResponse(null,{status:access.status});
-      // A valid token grants only assets actually attached to its calendar, never draft uploads.
+      // A valid token grants only assets actually attached to a post of its calendar, never loose uploads.
       const post=await prisma.postItem.findFirst({where:{calendarVersionId:access.access.calendarVersionId,
-        productionStage:CLIENT_VISIBLE_PRODUCTION_STAGE,
         calendarVersion:{client:{organizationId}},
         OR: [
           {attachments:{some:{versions:{some:{OR:[{url},{slides:{some:{url}}}]}}}}},

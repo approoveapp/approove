@@ -1,4 +1,3 @@
-import { isPostVisibleToClient } from "@/lib/client-content-boundary";
 import { parseCreativesSnapshot } from "@/lib/approval-types";
 
 type CommentAuthor = "agency" | "client";
@@ -229,11 +228,7 @@ export function serializeCalendarPosts(
   posts: SerializablePost[],
   isAgency: boolean
 ) {
-  const visible = isAgency
-    ? posts
-    : posts.filter((post) => isPostVisibleToClient(post.productionStage ?? ""));
-
-  return visible.map((post) =>
+  return posts.map((post) =>
     isAgency ? serializeAgencyPost(post) : serializeClientPost(post)
   );
 }

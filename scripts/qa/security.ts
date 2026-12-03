@@ -273,8 +273,10 @@ async function suite(db: Client) {
   const member = await login("copy@approove.com", "member123");
   const demoVersion = String((await one(db, `SELECT v.id FROM CalendarVersion v JOIN Client c ON c.id = v.clientId WHERE c.slug = 'demo-client'`))!.id);
   const demoPost = String((await one(db, `SELECT p.id FROM PostItem p WHERE p.calendarVersionId = ? AND EXISTS (SELECT 1 FROM PostAttachment a WHERE a.postItemId = p.id) LIMIT 1`, [demoVersion]))!.id);
-  // Post liberado para o cliente, para exercitar as rotas públicas do revisor.
-  await db.execute({ sql: `UPDATE PostItem SET productionStage = 'ready_for_client' WHERE id = ?`, args: [demoPost] });
+  // A etapa não limita o cliente; o post de teste precisa só de copy para poder ser aprovado.
+  await db.execute({ sql: `UPDATE PostItem SET productionStage = 'draft_copy', copyText = 'Legenda de teste' WHERE id = ?`, args: [demoPost] });
+  const noCopyPost = String((await one(db, `SELECT p.id FROM PostItem p WHERE p.calendarVersionId = ? AND p.id <> ? LIMIT 1`, [demoVersion, demoPost]))!.id);
+  await db.execute({ sql: `UPDATE PostItem SET copyText = '' , status = 'pending' WHERE id = ?`, args: [noCopyPost] });
   const demoClientId = String((await one(db, `SELECT id FROM Client WHERE slug = 'demo-client'`))!.id);
 
   console.log("\nRegressão (fluxos legítimos)");
@@ -292,6 +294,16 @@ async function suite(db: Client) {
     expectEqual(Object.keys(status.json.post as object).sort().join(","), "id,status", "payload do revisor");
     const comment = await http(new Jar(), "POST", `/api/posts/${demoPost}/comments`, { text: "ok do cliente", token });
     expectEqual(comment.status, 200);
+  });
+  await check("cliente vê post em produção, comenta, mas não aprova sem copy", async () => {
+    const token = "demo-token-123";
+    const list = await http(new Jar(), "GET", `/api/calendar/demo-client/v1/posts?t=${token}`);
+    const ids = (list.json.posts as Array<{ id: string }>).map((post) => post.id);
+    expectTrue(ids.includes(demoPost) && ids.includes(noCopyPost), "posts fora de 'Pronto para cliente' aparecem");
+    expectEqual((await http(new Jar(), "POST", `/api/posts/${noCopyPost}/comments`, { text: "falta a legenda", token })).status, 200, "comentar");
+    const approve = await http(new Jar(), "PATCH", `/api/posts/${noCopyPost}/status`, { status: "approved", token });
+    expectEqual(approve.status, 400, "aprovar sem copy");
+    expectEqual(approve.json.code, "APPROVAL_NEEDS_COPY", "código do erro");
   });
 
   console.log("\n#1 Código de login (força bruta)");
