@@ -94,6 +94,7 @@ export default function TeamPage() {
   const [inviteRole, setInviteRole] = useState<"admin" | "member">("member");
   const [inviting, setInviting] = useState(false);
   const [error, setError] = useState("");
+  const [inviteEmailWarning, setInviteEmailWarning] = useState<string | null>(null);
   const [viewer, setViewer] = useState<{ membershipId: string; role: string } | null>(null);
   const isOwner = viewer?.role === "owner";
 
@@ -140,6 +141,7 @@ export default function TeamPage() {
       }
 
       setMembers((prev) => [...prev, data.member]);
+      setInviteEmailWarning(data.emailSent === false ? inviteEmail : null);
       setInviteOpen(false);
       setInviteEmail("");
       setInviteName("");
@@ -321,6 +323,15 @@ export default function TeamPage() {
           </DialogContent>
         </Dialog>
       </div>
+
+      {inviteEmailWarning && (
+        <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+          {tr(
+            `O convite para ${inviteEmailWarning} foi criado, mas o e-mail não foi enviado. Avise a pessoa para entrar no Approove com esse e-mail.`,
+            `The invite for ${inviteEmailWarning} was created, but the email wasn't sent. Let them know to sign in to Approove with that email.`
+          )}
+        </div>
+      )}
 
       {members.length > 1 && (
         <div className="relative max-w-sm">

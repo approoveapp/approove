@@ -1,4 +1,5 @@
 import { privateImportPath } from "./import/private-media-url";
+import { isPlausiblePostDate, MAX_POST_YEAR, MIN_POST_YEAR } from "./post-dates";
 import { z } from "zod";
 
 function hasProtocol(value: string, protocols: string[]) {
@@ -56,7 +57,11 @@ export const commentTextSchema = z
 
 export const isoDateSchema = z
   .string()
-  .refine((value) => !Number.isNaN(new Date(value).getTime()), { message: "Data inválida" });
+  .refine((value) => !Number.isNaN(new Date(value).getTime()), { message: "Data inválida" })
+  // Só reporta o intervalo quando a data é válida, para não duplicar o erro acima.
+  .refine((value) => Number.isNaN(new Date(value).getTime()) || isPlausiblePostDate(value), {
+    message: `Data fora do intervalo permitido (${MIN_POST_YEAR} a ${MAX_POST_YEAR})`,
+  });
 
 export const clientFieldsSchema = z.object({
   name: z.string().trim().min(1, "Nome é obrigatório").max(120),

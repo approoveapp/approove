@@ -48,7 +48,13 @@ export async function POST(request: NextRequest) {
       text: emailContent.text,
     });
 
-    if (!result.ok && !result.skipped) {
+    // Sem e-mail configurado em produção o código nunca chega: falha visível, não sucesso.
+    const emailUnavailable = result.skipped && process.env.NODE_ENV === "production";
+    if (!result.ok && (!result.skipped || emailUnavailable)) {
+      console.error(
+        "[send-code] Login code email not sent:",
+        result.skipped ? "email not configured" : result.error
+      );
       return NextResponse.json(
         {
           error: localizedText(

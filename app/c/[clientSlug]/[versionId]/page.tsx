@@ -13,6 +13,7 @@ import { Header } from "@/components/header";
 import { PostHandoffDialog } from "@/components/post-handoff-dialog";
 import { useLocale } from "@/components/locale-provider";
 import { localizedText } from "@/lib/locale";
+import { pickInitialPostDate } from "@/lib/post-dates";
 
 export default function CalendarPage() {
   const params = useParams();
@@ -99,9 +100,12 @@ export default function CalendarPage() {
         .join(" ")
     );
 
-    if (loadedPosts.length > 0) {
-      setCurrentMonth(new Date(loadedPosts[0].scheduledAt));
-      setViewDate((prev) => prev ?? startOfDay(new Date(loadedPosts[0].scheduledAt)));
+    // Abre na próxima publicação (ou na mais recente, se todas passaram), nunca
+    // na mais antiga: datas passadas ficam a um clique de distância.
+    const initialDate = pickInitialPostDate(loadedPosts.map((post) => post.scheduledAt));
+    if (initialDate) {
+      setCurrentMonth(initialDate);
+      setViewDate((prev) => prev ?? startOfDay(initialDate));
       setDayPostIndex(0);
     }
 
