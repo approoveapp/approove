@@ -14,6 +14,7 @@ import { PostHandoffDialog } from "@/components/post-handoff-dialog";
 import { useLocale } from "@/components/locale-provider";
 import { localizedText } from "@/lib/locale";
 import { pickInitialPostDate } from "@/lib/post-dates";
+import { hasCopyForApproval } from "@/lib/approval-rules";
 
 export default function CalendarPage() {
   const params = useParams();
@@ -693,6 +694,7 @@ export default function CalendarPage() {
         showReadOnlyStatus={isAdmin}
         viewingLatestPackage={viewingLatestPackage}
         onShowCurrentVersion={() => showCurrentVersionRef.current()}
+        approvalAvailable={hasCopyForApproval(currentPost?.copyText)}
         showStatus={Boolean(currentPost)}
         reviewerName={!isAdmin ? reviewerName : null}
       />

@@ -20,6 +20,8 @@ interface HeaderProps {
   showReadOnlyStatus?: boolean;
   viewingLatestPackage?: boolean;
   onShowCurrentVersion?: () => void;
+  /** false quando o post ainda não tem copy: dá para pedir ajustes, não aprovar. */
+  approvalAvailable?: boolean;
 }
 
 export function Header({
@@ -34,6 +36,7 @@ export function Header({
   showReadOnlyStatus = false,
   viewingLatestPackage = true,
   onShowCurrentVersion,
+  approvalAvailable = true,
 }: HeaderProps) {
   const locale = useLocale();
   const tr = (pt: string, en: string) => localizedText(locale, pt, en);
@@ -88,7 +91,14 @@ export function Header({
                     {tr("Pendente", "Pending")}
                   </Button>
                 )}
-                {viewingLatestPackage ? (
+                {!approvalAvailable ? (
+                  <span
+                    className="px-2 text-xs text-muted-foreground"
+                    data-section="approval-unavailable"
+                  >
+                    {tr("Aguardando copy", "Waiting for copy")}
+                  </span>
+                ) : viewingLatestPackage ? (
                   <Button
                     size="sm"
                     variant={currentStatus === "approved" ? "default" : "outline"}

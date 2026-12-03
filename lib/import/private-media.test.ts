@@ -36,7 +36,7 @@ describe("private media authorization",()=>{
   expect(mocks.read).not.toHaveBeenCalled();
   mocks.post.mockResolvedValue({id:"post"});expect((await GET(request,params)).status).toBe(200);
   expect(mocks.post.mock.calls[0][0].where.calendarVersionId).toBe("calendar");
-  expect(mocks.post.mock.calls[0][0].where.productionStage).toBe("ready_for_client");
+  expect(mocks.post.mock.calls[0][0].where.productionStage).toBeUndefined();
  });
 });
 

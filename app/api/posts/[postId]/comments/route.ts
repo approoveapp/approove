@@ -4,7 +4,6 @@ import { getRequestLocale } from "@/lib/request-locale";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { authorizeShareOrSession } from "@/lib/share-access";
-import { isPostVisibleToClient } from "@/lib/client-content-boundary";
 import { apiErrorResponse } from "@/lib/api-error";
 import { clientIp, enforceRateLimit } from "@/lib/rate-limit";
 import { commentTextSchema } from "@/lib/validation";
@@ -35,10 +34,6 @@ export async function POST(
     const authResult = await authorizeShareOrSession(token, post.calendarVersionId);
     if (!authResult.ok) {
       return NextResponse.json({ error: authResult.error, code: "code" in authResult ? authResult.code : undefined }, { status: authResult.status });
-    }
-
-    if (!authResult.isAgency && !isPostVisibleToClient(post.productionStage)) {
-      return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
 
     if (!authResult.isAgency && !authResult.access?.permissions.canComment) {

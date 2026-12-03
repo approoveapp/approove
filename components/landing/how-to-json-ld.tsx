@@ -12,8 +12,8 @@ export function HowToJsonLd({ locale }: { locale: AppLocale }) {
     "@type": "HowTo",
     name: tr("Como funciona a aprovação de conteúdo no Approove", "How content approval works in Approove"),
     description: tr(
-      "A agência organiza o calendário, libera só o que está pronto e o cliente revisa pelo link, com registro de quem aprovou.",
-      "The agency organizes the calendar, releases only what is ready, and the client reviews via link, with a record of who approved."
+      "A agência organiza o calendário, compartilha por link e o cliente revisa por ali, com registro de quem aprovou.",
+      "The agency organizes the calendar, shares it by link, and the client reviews there, with a record of who approved."
     ),
     url,
     step: [
@@ -29,10 +29,10 @@ export function HowToJsonLd({ locale }: { locale: AppLocale }) {
       {
         "@type": "HowToStep",
         position: 2,
-        name: tr("Liberar só o que está pronto", "Release only what is ready"),
+        name: tr("Compartilhar o calendário", "Share the calendar"),
         text: tr(
-          "O cliente não vê copy, design ou revisão interna. Só entra no calendário compartilhado o que está pronto para revisão.",
-          "The client does not see copy, design, or internal review. Only work ready for review appears on the shared calendar."
+          "O cliente recebe o link e vê as publicações, sem notas internas nem responsáveis. Só dá para aprovar o que já tem copy.",
+          "The client gets the link and sees the posts, without internal notes or owners. Only posts with copy can be approved."
         ),
       },
       {

@@ -17,9 +17,9 @@ export function generateMetadata() {
     titlePt: "Como funciona - Approove",
     titleEn: "How client content approval works | Approove",
     descriptionPt:
-      "A agência organiza o calendário, libera só o que está pronto e o cliente aprova pelo link. O Approove registra quem aprovou, quando e em qual versão.",
+      "A agência organiza o calendário, compartilha por link e o cliente aprova por ali. O Approove registra quem aprovou, quando e em qual versão.",
     descriptionEn:
-      "How client content approval works: the agency organizes the calendar, releases only what is ready, and the client reviews by link. Approove records who approved, when, and which version.",
+      "How client content approval works: the agency organizes the calendar, shares it by link, and the client reviews there. Approove records who approved, when, and which version.",
   });
 }
 
@@ -30,7 +30,7 @@ export default function ComoFuncionaPage() {
       <MarketingPageIntro
         eyebrow="Como funciona"
         title="Como funciona a aprovação de conteúdo no Approove"
-        description="A equipe produz fora da vista do cliente. Quando o post está pronto, o cliente abre um link, comenta, marca pontos na arte e aprova. A decisão fica registrada na versão vigente da arte e da legenda."
+        description="A equipe produz com notas e etapas internas que o cliente não vê. O cliente abre um link, comenta, marca pontos na arte e aprova. A decisão fica registrada na versão vigente da arte e da legenda."
       />
       <LandingWorkflow locale="pt-BR" />
       <LandingClientExperience locale="pt-BR" />

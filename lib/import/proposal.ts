@@ -150,8 +150,8 @@ export function attachmentTypeFor(format: ImportFormat, channel: string, mediaCo
 }
 
 /**
- * Etapa de produção pelo que veio pronto. Nunca "ready_for_client": o post só chega
- * ao cliente depois que o time conferir.
+ * Etapa de produção pelo que veio pronto. Nunca "ready_for_client": essa etapa é
+ * marcada pelo time depois de conferir (é fluxo interno; o cliente vê todos os posts).
  */
 export function importStageFor(hasCopy: boolean, hasMedia: boolean, textOnly = false): ProductionStage {
   if (hasCopy && (hasMedia || textOnly)) return "internal_review";

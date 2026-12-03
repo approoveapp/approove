@@ -11,14 +11,14 @@ export function LandingClientExperience({ locale }: { locale: AppLocale }) {
     ? [
         "Recebe um link",
         "Abre no celular ou no desktop",
-        "Vê só o que está pronto para revisão",
+        "Vê o calendário completo, sem os bastidores da agência",
         "Comenta e marca pontos na imagem",
         "Pede ajustes ou aprova",
       ]
     : [
         "Gets a link",
         "Opens it on phone or desktop",
-        "Sees only content ready for review",
+        "Sees the full calendar, without the agency's behind-the-scenes",
         "Comments and pins points on the image",
         "Requests changes or approves",
       ];

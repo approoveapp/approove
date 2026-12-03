@@ -36,8 +36,8 @@ export function LandingWorkflow({ locale }: { locale: AppLocale }) {
         </Reveal>
         <p className="mt-6 max-w-2xl text-lg font-medium leading-snug" style={{ color: "rgba(27,25,23,0.6)" }}>
           {tr(
-            "A equipe organiza o conteúdo, acompanha responsáveis e só libera para o cliente aquilo que está realmente pronto para revisão.",
-            "The team organizes the work, tracks who owns the next step, and only releases to the client what is actually ready for review."
+            "A equipe organiza o conteúdo e acompanha quem cuida de cada etapa. O cliente vê o calendário inteiro e só aprova o que já tem copy.",
+            "The team organizes the work and tracks who owns each step. The client sees the whole calendar and can only approve posts that have copy."
           )}
         </p>
 
@@ -99,11 +99,11 @@ export function LandingWorkflow({ locale }: { locale: AppLocale }) {
           </Reveal>
           <Reveal delay={80}>
             <Panel>
-              <p className="text-sm font-extrabold">{tr("O cliente só vê o que está pronto.", "The client only sees what’s ready.")}</p>
+              <p className="text-sm font-extrabold">{tr("O cliente vê o calendário, não os bastidores.", "The client sees the calendar, not the backstage.")}</p>
               <p className="mt-2 text-sm font-medium leading-relaxed" style={{ color: "rgba(27,25,23,0.6)" }}>
                 {tr(
-                  "Posts que ainda não estão em “Pronto para cliente” não entram no calendário compartilhado. Isso é garantido no servidor, não só na tela.",
-                  "Posts that are not yet “Ready for client” do not appear on the shared calendar. That boundary is enforced on the server, not only in the UI."
+                  "Notas internas, responsáveis e etapas de produção ficam só com a equipe. Isso é garantido no servidor, não só na tela.",
+                  "Internal notes, owners, and production stages stay with the team. That is enforced on the server, not only in the UI."
                 )}
               </p>
             </Panel>

@@ -3,7 +3,6 @@ import { localizedText } from "@/lib/locale";
 import { getRequestLocale } from "@/lib/request-locale";
 import { prisma } from "@/lib/prisma";
 import { authorizeShareOrSession } from "@/lib/share-access";
-import { isPostVisibleToClient } from "@/lib/client-content-boundary";
 import { apiErrorResponse } from "@/lib/api-error";
 import { clientIp, enforceRateLimit } from "@/lib/rate-limit";
 import type { ShareAccessContext } from "@/lib/share-access";
@@ -26,7 +25,7 @@ async function getPinPostContext(pinId: string) {
         include: {
           postAttachment: {
             include: {
-              postItem: { select: { calendarVersionId: true, productionStage: true } },
+              postItem: { select: { calendarVersionId: true } },
             },
           },
         },
@@ -37,7 +36,6 @@ async function getPinPostContext(pinId: string) {
   if (!pin || !postItem) return null;
   return {
     calendarVersionId: postItem.calendarVersionId,
-    productionStage: postItem.productionStage,
     pin: { author: pin.author, reviewerId: pin.reviewerId },
   };
 }
@@ -100,7 +98,7 @@ export async function POST(
       where: { id: versionId },
       include: {
         postAttachment: {
-          include: { postItem: { select: { calendarVersionId: true, productionStage: true } } },
+          include: { postItem: { select: { calendarVersionId: true } } },
         },
       },
     });
@@ -113,10 +111,6 @@ export async function POST(
     const authResult = await authorizeShareOrSession(token, postItem.calendarVersionId);
     if (!authResult.ok) {
       return NextResponse.json({ error: authResult.error, code: "code" in authResult ? authResult.code : undefined }, { status: authResult.status });
-    }
-
-    if (!authResult.isAgency && !isPostVisibleToClient(postItem.productionStage)) {
-      return NextResponse.json({ error: "Version not found" }, { status: 404 });
     }
 
     if (!authResult.isAgency && !authResult.access?.permissions.canPin) {
@@ -201,10 +195,6 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: authResult.error, code: "code" in authResult ? authResult.code : undefined }, { status: authResult.status });
     }
 
-    if (!authResult.isAgency && !isPostVisibleToClient(pinContext.productionStage)) {
-      return NextResponse.json({ error: "Pin not found" }, { status: 404 });
-    }
-
     if (!authResult.isAgency && !authResult.access?.permissions.canPin) {
       return NextResponse.json(
         {
@@ -267,10 +257,6 @@ export async function DELETE(request: NextRequest) {
     const authResult = await authorizeShareOrSession(token, pinContext.calendarVersionId);
     if (!authResult.ok) {
       return NextResponse.json({ error: authResult.error, code: "code" in authResult ? authResult.code : undefined }, { status: authResult.status });
-    }
-
-    if (!authResult.isAgency && !isPostVisibleToClient(pinContext.productionStage)) {
-      return NextResponse.json({ error: "Pin not found" }, { status: 404 });
     }
 
     if (!authResult.isAgency && !authResult.access?.permissions.canPin) {
