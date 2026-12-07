@@ -2,17 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { AlertTriangle, ArrowRight, Check, ChevronLeft, FileText, Film, ImageIcon, Loader2, Upload, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, FilePlus2, FileUp, Film, ImageIcon, Images, Loader2, Sparkles, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { useLocale } from "@/components/locale-provider";
-import { localizedText } from "@/lib/locale";
+import { ClientAvatar } from "@/components/v2/avatars";
+import { useTr } from "@/components/v2/use-tr";
 import { buildImportNote, MAX_IMPORT_MEDIA, proposalLocalDateTime, type ImportMedia, type ImportProposalPost } from "@/lib/import/proposal";
 import { DEFAULT_IMPORT_TIMEZONE, hasSourceTime, importDateTimeToIso, repeatedMediaNames } from "@/lib/import/review";
 import { assignPieces } from "@/lib/import/pieces";
 import type { SerializedImportJob } from "@/lib/import/jobs";
 import { ImportProgress } from "./import-progress";
 import { ImportReview, type ImportDraft } from "./import-review";
+import { monthLabel, weekdayInitials } from "./format-style";
+import { dayKey, monthCells } from "@/lib/import/pieces";
+import s from "./import.module.css";
 
 const ACCEPT =
   ".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime";
@@ -24,7 +26,15 @@ const MAX_POSTS = 200;
 /** Curto o bastante para as publicações aparecerem no calendário enquanto a IA lê. */
 const POLL_MS = 1500;
 
-type Phase = "loading" | "upload" | "processing" | "review" | "failed";
+type Phase = "loading" | "upload" | "processing" | "review" | "failed" | "done";
+
+/** What was just created, kept for the closing screen and handed to the page when it closes. */
+interface Created {
+  created: number;
+  firstDate: string | null;
+  /** YYYY-MM-DD of every post created. */
+  dates: string[];
+}
 
 interface Quota {
   used: number;
@@ -77,33 +87,29 @@ async function readError(res: Response, fallback: string) {
 
 function Stepper({ current, labels }: { current: number; labels: string[] }) {
   return (
-    <ol className="flex shrink-0 items-center gap-2 text-sm font-semibold sm:gap-2.5">
-      {labels.map((label, index) => (
-        <li key={label} className="flex items-center gap-2 sm:gap-2.5" aria-current={index === current ? "step" : undefined}>
-          {index > 0 && <span aria-hidden="true" className={cn("h-0.5 w-5 sm:w-9", index <= current ? "bg-foreground" : "bg-border")} />}
-          <span
-            aria-hidden="true"
-            className={cn(
-              "flex h-[26px] w-[26px] items-center justify-center rounded-full text-[13px] tabular-nums",
-              index < current && "bg-foreground text-background",
-              index === current && "bg-brand text-brand-foreground",
-              index > current && "border-[1.5px] border-muted-foreground/60 text-muted-foreground"
-            )}
-          >
-            {index < current ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : index + 1}
-          </span>
-          {/* Em telas estreitas só a etapa atual mostra o nome; as outras ficam no número. */}
-          <span className={cn(index > current && "text-muted-foreground", index !== current && "sr-only sm:not-sr-only")}>{label}</span>
-        </li>
-      ))}
+    <ol className={s.stepper}>
+      {labels.map((label, index) => {
+        const state = index < current ? "done" : index === current ? "on" : "todo";
+        return (
+          <li key={label} className="contents" aria-current={index === current ? "step" : undefined}>
+            {index > 0 && <span aria-hidden="true" className={s.stl} data-done={index <= current} />}
+            <span className={s.st} data-state={state}>
+              <i aria-hidden="true">
+                {state === "done" ? <Check size={13} strokeWidth={2.8} /> : state === "on" && index === 0 ? <Sparkles size={13} strokeWidth={2.2} /> : index + 1}
+              </i>
+              {/* Em telas estreitas só a etapa atual mostra o nome; as outras ficam no número. */}
+              <span>{label}</span>
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
 /** Full-screen import: upload the plan, watch the calendar fill in, check it, create the posts. */
 export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initialFiles, onImported }: ImportFlowProps) {
-  const locale = useLocale();
-  const tr = useCallback((pt: string, en: string) => localizedText(locale, pt, en), [locale]);
+  const { tr, locale } = useTr();
   const docInputRef = useRef<HTMLInputElement>(null);
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const reviewedJobId = useRef<string | null>(null);
@@ -119,6 +125,7 @@ export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initial
   const [configured, setConfigured] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<Created | null>(null);
 
   const applyJob = useCallback((next: SerializedImportJob) => {
     setJob(next);
@@ -284,7 +291,23 @@ export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initial
     setJob(null);
     setDrafts([]);
     setError(null);
+    setDone(null);
     onOpenChange(false);
+  };
+
+  /** The posts exist by now: leaving the closing screen by any door tells the page. */
+  const finish = (result: Created) => {
+    resetAndClose();
+    onImported({ created: result.created, firstDate: result.firstDate });
+  };
+
+  const showDone = (result: Created) => {
+    reviewedJobId.current = null;
+    setJob(null);
+    setDrafts([]);
+    setFiles([]);
+    setDone(result);
+    setPhase("done");
   };
 
   const commit = async () => {
@@ -300,7 +323,8 @@ export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initial
 
     setBusy(true);
     setError(null);
-    const result = { created: selected.length, firstDate: selected.map((draft) => draft.scheduledLocal.slice(0, 10)).sort()[0] ?? null };
+    const dates = selected.map((draft) => draft.scheduledLocal.slice(0, 10)).sort();
+    const result: Created = { created: selected.length, firstDate: dates[0] ?? null, dates };
     try {
       const res = await fetch(`/api/imports/${job.id}/commit`, {
         method: "POST",
@@ -327,14 +351,12 @@ export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initial
         }),
       });
       if (!res.ok) throw new Error(await readError(res, tr("Erro ao criar publicações", "Error creating posts")));
-      resetAndClose();
-      onImported(result);
+      showDone(result);
     } catch (err) {
       // A lost response does not mean the transaction failed. Reconcile before retrying.
       const current = await fetch(`/api/imports/${job.id}`).then((res) => (res.ok ? res.json() : null)).catch(() => null);
       if (current?.job?.status === "committed") {
-        resetAndClose();
-        onImported({ created: current.job.postsCreated ?? result.created, firstDate: result.firstDate });
+        showDone({ ...result, created: current.job.postsCreated ?? result.created });
       } else setError(err instanceof Error ? err.message : tr("Erro ao criar publicações", "Error creating posts"));
     } finally {
       setBusy(false);
@@ -360,49 +382,50 @@ export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initial
     }
   };
 
-  const step = phase === "review" ? 1 : phase === "processing" ? 1 : 0;
+  const step = phase === "done" ? 3 : phase === "review" ? 1 : 0;
   const fileRow = (file: File) => {
     const media = isMediaFile(file);
     const video = media && (file.type.startsWith("video/") || /\.(mp4|mov)$/i.test(file.name));
     const tooBig = media && file.size > MAX_MEDIA_BYTES;
     const extension = (file.name.split(".").pop() ?? "").slice(0, 4).toUpperCase();
     return (
-      <li
-        key={`${file.name}:${file.size}`}
-        className={cn("flex items-center gap-3.5 rounded-2xl border bg-card px-4 py-3", tooBig && "border-destructive/60")}
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex h-14 w-12 shrink-0 items-end justify-center rounded-lg pb-2 text-xs font-bold tracking-wide",
-            media ? "bg-brand-soft text-brand" : "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200"
-          )}
-        >
-          {media ? (video ? <Film className="mb-2 h-5 w-5" /> : <ImageIcon className="mb-2 h-5 w-5" />) : extension || <FileText className="mb-2 h-5 w-5" />}
+      <li key={`${file.name}:${file.size}`} className={s.filec} data-bad={tooBig}>
+        <span aria-hidden="true" className={`${s.ftype} ${media ? s.media : ""}`}>
+          {media ? video ? <Film size={18} /> : <ImageIcon size={18} /> : extension}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <strong className="break-words font-semibold">{file.name}</strong>
-          <span className={cn("text-sm", tooBig ? "font-medium text-destructive" : "text-muted-foreground")}>
+        <span className="a-grow">
+          <strong className={`${s.fname} block`} title={file.name}>{file.name}</strong>
+          <span className={`${s.fmeta} block`} data-bad={tooBig}>
             {formatSize(file.size)}
             {tooBig && tr(" · acima de 4 MB", " · over 4 MB")}
           </span>
         </span>
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="icon"
-          className="h-11 w-11 shrink-0 text-muted-foreground"
+          className="a-icon-btn lg"
           onClick={() => setFiles((previous) => previous.filter((other) => other !== file))}
           aria-label={tr(`Remover ${file.name}`, `Remove ${file.name}`)}
         >
-          <X className="h-4 w-4" />
-        </Button>
+          <X size={16} />
+        </button>
       </li>
     );
   };
 
+  const doneMonths = done ? [...new Set(done.dates.map((date) => date.slice(0, 7)))] : [];
+  const doneMonth = doneMonths[0];
+  const doneCount = (month: string) => done?.dates.filter((date) => date.startsWith(month)).length ?? 0;
+  const doneParts = doneMonths.map((month) => tr(`${doneCount(month)} em ${monthLabel(month, locale).toLowerCase()}`, `${doneCount(month)} in ${monthLabel(month, locale)}`));
+
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }}>
+    <DialogPrimitive.Root
+      open={open}
+      onOpenChange={(value) => {
+        if (busy) return;
+        if (!value && phase === "done" && done) finish(done);
+        else onOpenChange(value);
+      }}
+    >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content
           aria-describedby={undefined}
@@ -411,7 +434,7 @@ export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initial
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();
           }}
-          className="fixed inset-0 z-50 flex flex-col bg-slate-50 text-foreground outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 dark:bg-background"
+          className={`${s.iw} data-[state=open]:animate-in data-[state=open]:fade-in-0`}
           onDragOver={(event) => {
             if (phase !== "upload") return;
             event.preventDefault();
@@ -425,61 +448,58 @@ export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initial
             addFiles(event.dataTransfer.files);
           }}
         >
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b bg-background px-4 py-2.5 sm:px-7">
+          <header className={s.bar}>
             <DialogPrimitive.Close asChild>
-              <button type="button" disabled={busy} className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg pr-2 font-semibold">
-                <ChevronLeft aria-hidden="true" className="h-5 w-5 shrink-0" />
-                <span className="truncate">{clientName}</span>
+              <button type="button" disabled={busy} className={s.back}>
+                <span className={s.backIc}>
+                  <ArrowLeft aria-hidden="true" size={18} />
+                </span>
+                <ClientAvatar name={clientName} seed={clientSlug} size={22} />
+                <span className={`${s.backName} a-trunc`}>{clientName}</span>
               </button>
             </DialogPrimitive.Close>
             <DialogPrimitive.Title className="sr-only">{tr("Importar planejamento com IA", "Import a plan with AI")}</DialogPrimitive.Title>
             <Stepper current={step} labels={[tr("Enviar", "Upload"), tr("Conferir", "Check"), tr("Pronto", "Done")]} />
             <DialogPrimitive.Close asChild>
-              <Button type="button" variant="ghost" size="icon" disabled={busy} className="h-11 w-11 text-muted-foreground" aria-label={tr("Fechar e continuar depois", "Close and continue later")}>
-                <X className="h-5 w-5" />
-              </Button>
+              <button type="button" disabled={busy} className={s.close} aria-label={phase === "done" ? tr("Fechar", "Close") : tr("Fechar e continuar depois", "Close and continue later")}>
+                <X size={18} />
+              </button>
             </DialogPrimitive.Close>
           </header>
 
-          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div ref={scrollRef} className={s.scroll}>
             {phase === "loading" && (
-              <div className="flex justify-center py-24">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <div className={s.center}>
+                <Loader2 className="h-6 w-6 animate-spin text-[var(--muted-ink)]" />
               </div>
             )}
 
             {phase === "upload" && (
-              <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-6 py-12">
-                <div className="space-y-1.5">
-                  <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{tr("Envie o planejamento", "Upload the plan")}</h1>
-                </div>
+              <div className={s.col}>
+                <span className={s.spark}>
+                  <Sparkles size={22} aria-hidden="true" />
+                </span>
+                <h1 className={s.hxl}>{tr("Envie o planejamento", "Upload the plan")}</h1>
 
                 {!configured && (
-                  <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-800 dark:bg-amber-950/40">
-                    {tr("A importação com IA ainda não está configurada neste ambiente.", "Import with AI is not configured in this environment yet.")}
-                  </p>
+                  <div role="alert" className="a-banner warn items-center">
+                    <TriangleAlert size={16} className="shrink-0" aria-hidden="true" />
+                    <span>{tr("A importação com IA ainda não está configurada neste ambiente.", "Import with AI is not configured in this environment yet.")}</span>
+                  </div>
                 )}
 
-                {docs.length > 0 && <ul className="flex flex-col gap-2">{docs.map(fileRow)}</ul>}
+                {docs.length > 0 && <ul className={s.files}>{docs.map(fileRow)}</ul>}
 
-                <button
-                  type="button"
-                  onClick={() => docInputRef.current?.click()}
-                  className={cn(
-                    "flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed text-center transition-colors",
-                    docs.length ? "px-5 py-4" : "px-6 py-12",
-                    dragOver ? "border-brand bg-brand-soft" : "border-slate-300 hover:bg-background dark:border-slate-700"
-                  )}
-                >
-                  {docs.length === 0 && (
-                    <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                      <Upload className="h-6 w-6" />
-                    </span>
-                  )}
-                  <span className={cn("font-semibold", docs.length === 0 && "font-display text-xl")}>
-                    {docs.length ? tr("Adicionar outro documento", "Add another document") : tr("Solte o planejamento aqui ou clique para escolher", "Drop the plan here or click to choose")}
+                <button type="button" onClick={() => docInputRef.current?.click()} className={`${s.dz} ${docs.length ? "" : s.big}`} data-over={dragOver}>
+                  <span aria-hidden="true" className={s.dzIc}>
+                    {docs.length ? <FilePlus2 size={18} /> : <FileUp size={22} />}
                   </span>
-                  <span className="text-sm text-muted-foreground">{tr("PDF, DOCX, XLSX, CSV ou TXT · até 4 MB no total", "PDF, DOCX, XLSX, CSV or TXT · up to 4 MB in total")}</span>
+                  <span className="a-grow">
+                    <span className={`${s.dzT} block`}>
+                      {docs.length ? tr("Adicionar outro documento", "Add another document") : tr("Solte o planejamento aqui ou clique para escolher", "Drop the plan here or click to choose")}
+                    </span>
+                    <span className={`${s.dzS} block`}>{tr("PDF, DOCX, XLSX, CSV ou TXT · até 4 MB no total", "PDF, DOCX, XLSX, CSV or TXT · up to 4 MB in total")}</span>
+                  </span>
                 </button>
                 <input
                   ref={docInputRef}
@@ -493,19 +513,15 @@ export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initial
                   }}
                 />
 
-                {mediaFiles.length > 0 && <ul className="flex flex-col gap-2">{mediaFiles.map(fileRow)}</ul>}
+                {mediaFiles.length > 0 && <ul className={s.files}>{mediaFiles.map(fileRow)}</ul>}
 
-                <button
-                  type="button"
-                  onClick={() => mediaInputRef.current?.click()}
-                  className="flex min-h-[76px] w-full items-center gap-3.5 rounded-2xl border-2 border-dashed border-slate-300 px-4 py-3 text-left transition-colors hover:bg-background dark:border-slate-700"
-                >
-                  <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                    <ImageIcon className="h-5 w-5" />
+                <button type="button" onClick={() => mediaInputRef.current?.click()} className={s.dz}>
+                  <span aria-hidden="true" className={s.dzIc}>
+                    <Images size={18} />
                   </span>
-                  <span className="flex flex-col">
-                    <span className="font-semibold">{mediaFiles.length ? tr("Adicionar mais artes", "Add more creatives") : tr("Já tem artes? Solte aqui", "Already have creatives? Drop them here")}</span>
-                    <span className="text-sm text-muted-foreground">{tr("Opcional", "Optional")}</span>
+                  <span className="a-grow">
+                    <span className={`${s.dzT} block`}>{mediaFiles.length ? tr("Adicionar mais artes", "Add more creatives") : tr("Já tem as artes? Solte aqui", "Already have the creatives? Drop them here")}</span>
+                    <span className={`${s.dzS} block`}>{tr("Opcional", "Optional")}</span>
                   </span>
                 </button>
                 <input
@@ -520,23 +536,34 @@ export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initial
                   }}
                 />
 
-                {(filesProblem || error) && <p role="alert" className="text-sm font-medium text-destructive">{filesProblem ?? error}</p>}
+                {(filesProblem || error) && <p role="alert" className={s.alert}>{filesProblem ?? error}</p>}
 
                 <Button
                   type="button"
+                  variant="aiSolid"
+                  size="xl"
                   onClick={startImport}
                   disabled={busy || !configured || quotaReached || files.length === 0 || Boolean(filesProblem)}
-                  className="h-[52px] rounded-2xl bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90"
+                  className="mt-2.5 w-full"
                 >
                   {busy ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {progress ?? tr("Enviando...", "Uploading...")}</>
+                    <>
+                      <Loader2 className="animate-spin" /> {progress ?? tr("Enviando...", "Uploading...")}
+                    </>
                   ) : (
-                    <>{tr("Montar calendário", "Build calendar")} <ArrowRight className="ml-2 h-4 w-4" /></>
+                    <>
+                      <Sparkles /> {tr("Montar calendário", "Build calendar")}
+                    </>
                   )}
                 </Button>
 
                 {quota && quota.limit !== null && (
-                  <p className={cn("text-center text-[13px]", quotaReached ? "font-medium text-destructive" : "text-muted-foreground")}>
+                  <p className={s.quota} data-full={quotaReached}>
+                    {!quotaReached && (
+                      <span className="a-meter w-24" aria-hidden="true">
+                        <i style={{ width: `${Math.min(100, Math.round((quota.used / Math.max(quota.limit, 1)) * 100))}%` }} />
+                      </span>
+                    )}
                     {quotaReached
                       ? tr(`As ${quota.limit} importações deste mês já foram usadas.`, `All ${quota.limit} imports for this month have been used.`)
                       : tr(`${quota.used} de ${quota.limit} importações deste mês`, `${quota.used} of ${quota.limit} imports this month`)}
@@ -548,18 +575,20 @@ export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initial
             {phase === "processing" && job && (
               <>
                 <ImportProgress posts={job.progress} fileNames={[...job.files, ...job.media].map((file) => file.name)} />
-                {error && <p role="alert" className="px-6 pb-8 text-center text-sm font-medium text-destructive">{error}</p>}
+                {error && <p role="alert" className={`${s.alert} px-6 pb-8 text-center`}>{error}</p>}
               </>
             )}
 
             {phase === "failed" && (
-              <div className="mx-auto flex w-full max-w-md flex-col items-center gap-4 px-6 py-24 text-center">
-                <AlertTriangle className="h-9 w-9 text-destructive" />
-                <h1 className="font-display text-2xl font-semibold">{tr("Não foi possível montar o calendário", "Could not build the calendar")}</h1>
-                {error && <p role="alert" className="text-muted-foreground">{error}</p>}
+              <div className={s.fin}>
+                <span className={s.failIc}>
+                  <TriangleAlert size={24} aria-hidden="true" />
+                </span>
+                <h1 className={s.hxl}>{tr("Não foi possível montar o calendário", "Could not build the calendar")}</h1>
+                {error && <p role="alert" className={s.finText}>{error}</p>}
                 <Button
                   type="button"
-                  className="h-11"
+                  size="lg"
                   onClick={() => {
                     setError(null);
                     setJob(null);
@@ -574,34 +603,82 @@ export function ImportFlow({ open, onOpenChange, clientSlug, clientName, initial
             {phase === "review" && job?.proposal && (
               <ImportReview job={job} drafts={drafts} onChange={setDrafts} timeZone={timeZone} onTimeZone={setTimeZone} />
             )}
+
+            {phase === "done" && done && (
+              <div className={s.fin}>
+                {doneMonth && (
+                  <div className={`${s.card} ${s.finCal}`} aria-hidden="true">
+                    <span className={s.bigstamp}>
+                      <Check size={18} strokeWidth={3} />
+                      {tr("Criadas", "Created")}
+                    </span>
+                    <div className={s.finHead}>
+                      <ClientAvatar name={clientName} seed={clientSlug} size={22} />
+                      <b className="a-trunc">{monthLabel(doneMonth, locale, true)}</b>
+                    </div>
+                    <div className={s.mc}>
+                      {weekdayInitials(locale).map((day, index) => (
+                        <span key={`${day}-${index}`} className={s.mcH}>{day.charAt(0)}</span>
+                      ))}
+                      {monthCells(doneMonth).map((day, index) => {
+                        if (!day) return <span key={`blank-${index}`} />;
+                        const count = done.dates.filter((date) => date === dayKey(doneMonth, day)).length;
+                        return (
+                          <span key={day} className={s.mcD} data-has={count > 0}>
+                            {day}
+                            {count > 0 && (
+                              <span>
+                                {Array.from({ length: Math.min(count, 3) }, (_, dot) => (
+                                  <i key={dot} />
+                                ))}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                <h1 className={s.hxl}>
+                  {done.created === 1 ? tr("1 publicação no calendário", "1 post on the calendar") : tr(`${done.created} publicações no calendário`, `${done.created} posts on the calendar`)}
+                </h1>
+                {doneMonths.length > 1 && (
+                  <p className={s.finText}>
+                    {doneParts.slice(0, -1).join(", ")} {tr("e", "and")} {doneParts.at(-1)}.
+                  </p>
+                )}
+                <Button type="button" size="xl" className="mt-2" onClick={() => finish(done)}>
+                  {tr("Abrir o calendário", "Open the calendar")}
+                  <ArrowRight />
+                </Button>
+              </div>
+            )}
           </div>
 
           {phase === "review" && job?.proposal && (
-            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-background px-4 py-3 sm:px-7">
-              <Button type="button" variant="ghost" onClick={discard} disabled={busy} className="h-12 text-muted-foreground">
+            <footer className={s.foot}>
+              <Button type="button" variant="ghost" onClick={discard} disabled={busy}>
                 {tr("Descartar", "Discard")}
               </Button>
-              <div className="flex flex-wrap items-center justify-end gap-4">
-                {error ? (
-                  <p role="alert" className="max-w-md text-sm font-medium text-destructive">{error}</p>
-                ) : commitBlocker ? (
-                  <p aria-live="polite" className="text-sm font-semibold text-amber-800 dark:text-amber-300">{commitBlocker}</p>
-                ) : null}
-                <Button
-                  type="button"
-                  onClick={commit}
-                  disabled={busy || Boolean(commitBlocker)}
-                  className="h-12 rounded-2xl bg-brand px-6 text-[15px] font-semibold text-brand-foreground hover:bg-brand/90 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-                >
-                  {busy ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {tr("Criando...", "Creating...")}</>
-                  ) : selected.length === 1 ? (
-                    tr("Criar 1 publicação", "Create 1 post")
-                  ) : (
-                    tr(`Criar ${selected.length} publicações`, `Create ${selected.length} posts`)
-                  )}
-                </Button>
-              </div>
+              {error ? (
+                <p role="alert" className={s.footMsg} data-kind="error">{error}</p>
+              ) : commitBlocker ? (
+                <p aria-live="polite" className={s.footMsg} data-kind="warn">{commitBlocker}</p>
+              ) : (
+                <span className={s.footSpacer} />
+              )}
+              <Button type="button" variant="aiSolid" size="lg" onClick={commit} disabled={busy || Boolean(commitBlocker)}>
+                {busy ? (
+                  <>
+                    <Loader2 className="animate-spin" /> {tr("Criando...", "Creating...")}
+                  </>
+                ) : (
+                  <>
+                    <Sparkles />
+                    {selected.length === 1 ? tr("Criar 1 publicação", "Create 1 post") : tr(`Criar ${selected.length} publicações`, `Create ${selected.length} posts`)}
+                  </>
+                )}
+              </Button>
             </footer>
           )}
         </DialogPrimitive.Content>

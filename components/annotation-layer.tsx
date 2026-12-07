@@ -2,13 +2,13 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { createPortal } from "react-dom";
-import {
-  MessageCircle, Check, X, Send, Maximize2, Crosshair, Eye, EyeOff, Trash2,
-} from "lucide-react";
+import { MapPin, Check, X, Maximize2, Eye, EyeOff, Trash2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { AnnotationPin } from "./post-slide";
 import { useLocale } from "@/components/locale-provider";
 import { localizedText } from "@/lib/locale";
+import { timeAgo } from "@/lib/format-dates";
+import { cn } from "@/lib/utils";
 
 interface AnnotationLayerProps {
   imageUrl: string;
@@ -23,6 +23,10 @@ interface AnnotationLayerProps {
   onPinDelete?: (pinId: string) => void | Promise<void>;
   canAnnotate: boolean;
   author: "agency" | "client";
+  /** Cada novo valor liga o modo de marcar (o botão "Pedir ajustes" do cliente usa isto). */
+  annotateSignal?: number;
+  /** Já abre marcando: no celular do cliente, tocar na arte marca um ajuste. */
+  defaultAnnotate?: boolean;
 }
 
 interface DisplaySize {
@@ -123,45 +127,35 @@ function NewPinForm({
       style={{ left, top }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
+      data-pin-form
     >
-      <div className="bg-background rounded-xl border shadow-2xl overflow-hidden">
-        <div className="px-3 py-2 bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-1.5">
-          <MessageCircle className="h-3 w-3" />
-          {tr("Nova anotação", "New annotation")}
+      <div className="rounded-[14px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[var(--sh-pop)]">
+        <div className="mb-2 flex items-center gap-2">
+          <span className="a-pin sm"><MapPin size={11} strokeWidth={2.4} /></span>
+          <b className="text-[13px] font-bold text-[var(--ink)]">{tr("Novo ajuste", "New change")}</b>
+          <span className="a-grow" />
+          <button type="button" className="a-icon-btn sm" onClick={onCancel} aria-label={tr("Cancelar", "Cancel")}>
+            <X size={14} />
+          </button>
         </div>
-        <div className="p-3 space-y-2">
-          <textarea
-            ref={inputRef}
-            value={newPinText}
-            onChange={(e) => onChangeText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onCreate(); }
-              if (e.key === "Escape") onCancel();
-            }}
-            placeholder={tr("Descreva o ajuste necessário...", "Describe the change needed...")}
-            className="w-full text-sm px-3 py-2 border rounded-lg bg-muted/30 resize-none focus:outline-none focus:ring-2 focus:ring-primary/30"
-            rows={2}
-            autoFocus
-          />
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              className="flex-1 h-8 text-xs"
-              onClick={onCancel}
-              disabled={isSubmitting}
-            >
-              {tr("Cancelar", "Cancel")}
-            </Button>
-            <Button
-              size="sm"
-              className="flex-1 h-8 text-xs"
-              onClick={onCreate}
-              disabled={!newPinText.trim() || isSubmitting}
-            >
-              <Send className="h-3 w-3 mr-1" /> {isSubmitting ? tr("Enviando...", "Sending...") : tr("Enviar", "Send")}
-            </Button>
-          </div>
+        <textarea
+          ref={inputRef}
+          value={newPinText}
+          onChange={(e) => onChangeText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onCreate(); }
+            if (e.key === "Escape") { e.stopPropagation(); onCancel(); }
+          }}
+          placeholder={tr("O que precisa mudar aqui?", "What needs to change here?")}
+          className="a-input area min-h-[62px] resize-none text-[13.5px]"
+          rows={2}
+          autoFocus
+          data-input="pin-text"
+        />
+        <div className="mt-2 flex justify-end">
+          <Button size="sm" onClick={onCreate} disabled={!newPinText.trim() || isSubmitting} data-action="create-pin">
+            {isSubmitting ? tr("Marcando…", "Adding…") : tr("Marcar", "Add pin")}
+          </Button>
         </div>
       </div>
     </div>
@@ -210,6 +204,9 @@ function ActivePinDetail({
     onDelete(pin.id);
   };
 
+  const who =
+    pin.authorName?.trim() || (pin.author === "client" ? tr("Cliente", "Client") : tr("Agência", "Agency"));
+
   return (
     <div
       data-pin-popup
@@ -218,54 +215,38 @@ function ActivePinDetail({
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <div className="bg-background rounded-xl border shadow-2xl overflow-hidden">
-        <div className={`px-3 py-2 text-xs font-semibold text-white flex items-center gap-1.5 ${
-          isResolved
-            ? "bg-green-500"
-            : pin.author === "client" ? "bg-blue-500" : "bg-violet-500"
-        }`}>
-          <MessageCircle className="h-3 w-3" />
-          {pin.author === "client" ? (pin.authorName ?? tr("Cliente", "Client")) : tr("Agência", "Agency")}
-          {isResolved && ` - ${tr("Resolvido", "Resolved")}`}
+      <div className="rounded-[14px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[var(--sh-pop)]">
+        <div className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px]">
+          <b className="a-trunc font-semibold text-[var(--ink)]">{who}</b>
+          <span className="text-[var(--muted-ink)]">{timeAgo(pin.createdAt, locale)}</span>
+          {isResolved && (
+            <span className="a-chip sm a-c-green ml-auto">
+              <Check size={11} strokeWidth={2.6} />
+              {tr("Resolvido", "Resolved")}
+            </span>
+          )}
         </div>
-
-        <div className="p-3">
-          <p className={`text-sm leading-relaxed ${isResolved ? "text-muted-foreground line-through" : ""}`}>
-            {pin.text}
-          </p>
-        </div>
+        <p className={cn("mt-1 whitespace-pre-wrap text-[13.5px] leading-[1.45] text-[var(--ink)]", isResolved && "text-[var(--muted-ink)] line-through")}>
+          {pin.text}
+        </p>
 
         {hasActions && (
-          <div className="px-3 pb-3 space-y-2">
-            {onResolve && (
-              isResolved ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="w-full text-xs h-7"
-                  onClick={() => onResolve(pin.id, false)}
-                >
-                  <X className="h-3 w-3 mr-1" /> {tr("Reabrir", "Reopen")}
+          <div className="mt-2.5 flex items-center gap-1.5">
+            {onResolve &&
+              (isResolved ? (
+                <Button size="sm" variant="outline" onClick={() => onResolve(pin.id, false)} data-action="reopen-pin">
+                  <RotateCcw /> {tr("Reabrir", "Reopen")}
                 </Button>
               ) : (
-                <Button
-                  size="sm"
-                  className="w-full text-xs h-7 bg-green-500 hover:bg-green-600 text-white"
-                  onClick={() => onResolve(pin.id, true)}
-                >
-                  <Check className="h-3 w-3 mr-1" /> {tr("Marcar como resolvido", "Mark as resolved")}
+                <Button size="sm" variant="green" onClick={() => onResolve(pin.id, true)} data-action="resolve-pin">
+                  <Check strokeWidth={2.6} /> {tr("Resolver", "Resolve")}
                 </Button>
-              )
-            )}
+              ))}
+            <span className="a-grow" />
             {onDelete && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full text-xs h-7 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30"
-                onClick={handleDelete}
-              >
-                <Trash2 className="h-3 w-3 mr-1" /> {tr("Excluir", "Delete")}
-              </Button>
+              <button type="button" className="a-icon-btn" onClick={handleDelete} aria-label={tr("Excluir", "Delete")} title={tr("Excluir", "Delete")} data-action="delete-pin">
+                <Trash2 size={15} />
+              </button>
             )}
           </div>
         )}
@@ -300,12 +281,12 @@ function PinCountBadge({
 
   return (
     <div className={className}>
-      <MessageCircle className="h-3.5 w-3.5" />
+      <MapPin className="h-3.5 w-3.5" />
       <span>
-        {total} {total === 1 ? tr("anotação", "annotation") : tr("anotações", "annotations")}
+        {total} {total === 1 ? "pin" : "pins"}
         {pending > 0 && pending < total && (
           <span className="font-normal opacity-90">
-            {" "}· {pending} {pending === 1 ? tr("pendente", "pending") : tr("pendentes", "pending")}
+            {" "}· {pending} {pending === 1 ? tr("aberto", "open") : tr("abertos", "open")}
           </span>
         )}
       </span>
@@ -335,23 +316,10 @@ function PinMarker({
         e.stopPropagation();
         onToggle();
       }}
-      className={`relative flex items-center justify-center overflow-hidden shadow-lg transition-all hover:scale-110 ${
-        isActive && !isResolved ? "scale-110 ring-4 ring-white/40" : ""
-      } ${
-        isResolved
-          ? "w-7 h-7 rounded-full bg-green-600 text-white border border-green-700/80"
-          : `w-7 h-7 rounded-full text-white text-xs font-bold ${
-              pin.author === "client"
-                ? "bg-blue-500 ring-2 ring-blue-500/30"
-                : "bg-violet-500 ring-2 ring-violet-500/30"
-            }`
-      }`}
+      className={cn("a-pin transition-transform hover:scale-110", isResolved && "done", isActive && "scale-110")}
+      aria-label={pin.text}
     >
-      {isResolved ? (
-        <Check className="h-3.5 w-3.5" strokeWidth={3} />
-      ) : (
-        <span>{index != null ? index + 1 : "?"}</span>
-      )}
+      {isResolved ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <span>{index != null ? index + 1 : "?"}</span>}
     </button>
   );
 }
@@ -364,6 +332,8 @@ export function AnnotationLayer({
   onPinDelete,
   canAnnotate,
   author,
+  annotateSignal,
+  defaultAnnotate = false,
 }: AnnotationLayerProps) {
   const locale = useLocale();
   const tr = (pt: string, en: string) => localizedText(locale, pt, en);
@@ -373,7 +343,7 @@ export function AnnotationLayer({
   const [newPinAnchor, setNewPinAnchor] = useState<ScreenPoint | null>(null);
   const [newPinText, setNewPinText] = useState("");
   const [isCreatingPin, setIsCreatingPin] = useState(false);
-  const [annotateMode, setAnnotateMode] = useState(false);
+  const [annotateMode, setAnnotateMode] = useState(defaultAnnotate && canAnnotate);
   const [showPins, setShowPins] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -417,14 +387,36 @@ export function AnnotationLayer({
     setImageLoaded(false);
     setDisplaySize(null);
     setFullscreenSize(null);
-    setAnnotateMode(false);
+    setAnnotateMode(defaultAnnotate && canAnnotate);
     setShowPins(true);
     setFullscreen(false);
     closeActivePin();
     setNewPin(null);
     setNewPinAnchor(null);
     setNewPinText("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imageUrl, closeActivePin]);
+
+  useEffect(() => {
+    if (!annotateSignal || !canAnnotate) return;
+    setAnnotateMode(true);
+    setShowPins(true);
+  }, [annotateSignal, canAnnotate]);
+
+  // No toque, a arte já nasce pronta para marcar; o valor chega depois da montagem.
+  useEffect(() => {
+    if (defaultAnnotate && canAnnotate) setAnnotateMode(true);
+  }, [defaultAnnotate, canAnnotate]);
+
+  // Esc sai do modo de marcar (depois de fechar o formulário, se houver um aberto).
+  useEffect(() => {
+    if (!annotateMode || defaultAnnotate) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !newPin && !fullscreen) setAnnotateMode(false);
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [annotateMode, defaultAnnotate, newPin, fullscreen]);
 
   useEffect(() => {
     if (isCreatingPin) return;
@@ -588,11 +580,11 @@ export function AnnotationLayer({
 
   const closeFullscreen = useCallback(() => {
     setFullscreen(false);
-    setAnnotateMode(false);
+    setAnnotateMode(defaultAnnotate && canAnnotate);
     setNewPin(null);
     setNewPinAnchor(null);
     closeActivePin();
-  }, [closeActivePin]);
+  }, [closeActivePin, defaultAnnotate, canAnnotate]);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
@@ -696,8 +688,8 @@ export function AnnotationLayer({
 
   const openFullscreen = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (annotateMode) return;
     closeActivePin();
+    setNewPin(null);
     setFullscreen(true);
   };
 
@@ -766,9 +758,9 @@ export function AnnotationLayer({
           className="absolute z-20 pointer-events-none"
           style={{ left: `${newPin.x}%`, top: `${newPin.y}%`, transform: "translate(-50%, -50%)" }}
         >
-          <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold shadow-lg ring-4 ring-primary/20 animate-bounce">
-            <Crosshair className="h-3.5 w-3.5" />
-          </div>
+          <span className="a-pin animate-bounce">
+            <MapPin className="h-3.5 w-3.5" strokeWidth={2.4} />
+          </span>
         </div>
       )}
     </>
@@ -811,14 +803,14 @@ export function AnnotationLayer({
     <>
       {renderActivePinPortal()}
       {renderNewPinPortal()}
-      <div className="relative w-full h-full">
-        <div
-          ref={containerRef}
-          className="absolute inset-0 flex items-center justify-center overflow-hidden"
-        >
+      <div className="relative w-full h-full" data-component="annotation-layer">
+        <div ref={containerRef} className="absolute inset-0 flex items-center justify-center">
           {displaySize ? (
             <div
-              className={`relative shrink-0 ${annotateMode ? "cursor-crosshair" : "cursor-pointer"}`}
+              className={cn(
+                "relative shrink-0 rounded-[10px] bg-[var(--surface)] shadow-[0_0_0_6px_var(--surface),var(--sh-2)]",
+                annotateMode ? "cursor-crosshair" : "cursor-zoom-in"
+              )}
               style={{ width: displaySize.width, height: displaySize.height }}
               onClick={(e) => {
                 if (annotateMode) {
@@ -827,20 +819,23 @@ export function AnnotationLayer({
                   openFullscreen(e);
                 }
               }}
+              data-section="art"
             >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 ref={normalImgRef}
                 src={imageUrl}
                 alt=""
                 width={displaySize.width}
                 height={displaySize.height}
-                className="block w-full h-full object-contain rounded select-none"
+                className="block w-full h-full object-contain rounded-[10px] select-none"
                 draggable={false}
                 onLoad={handleNormalImageLoad}
               />
               {!fullscreen && renderPins()}
             </div>
           ) : (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               ref={normalImgRef}
               src={imageUrl}
@@ -851,56 +846,53 @@ export function AnnotationLayer({
           )}
         </div>
 
-        <div className="absolute bottom-3 right-3 z-20 flex gap-1.5">
+        {annotateMode && !defaultAnnotate && !fullscreen && (
+          <span className="pointer-events-none absolute left-1/2 top-1 z-20 inline-flex h-9 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-[#1b1917] pl-2.5 pr-3.5 text-[13px] font-medium text-[#f4e9e1] shadow-[var(--sh-2)]">
+            <MapPin size={15} />
+            {tr("Clique na arte onde quer o ajuste", "Click the art where you want the change")}
+            <kbd className="rounded-md bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold">Esc</kbd>
+          </span>
+        )}
+
+        <div className="absolute bottom-0 right-0 z-20 flex items-center gap-1.5" data-section="art-controls">
           {hasPins && (
             <button
               type="button"
               onClick={toggleShowPins}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg backdrop-blur-sm border shadow-sm text-xs transition-colors ${
-                showPins
-                  ? "bg-background/90 text-muted-foreground hover:text-foreground"
-                  : "bg-muted text-foreground border-muted-foreground/30"
-              }`}
-              title={showPins ? tr("Ocultar marcações", "Hide markers") : tr("Mostrar marcações", "Show markers")}
+              className="a-icon-btn bordered"
+              aria-pressed={!showPins}
+              title={showPins ? tr("Ocultar pins", "Hide pins") : tr("Mostrar pins", "Show pins")}
+              aria-label={showPins ? tr("Ocultar pins", "Hide pins") : tr("Mostrar pins", "Show pins")}
             >
-              {showPins ? (
-                <EyeOff className="h-3.5 w-3.5" />
-              ) : (
-                <Eye className="h-3.5 w-3.5" />
-              )}
-              Pins
+              {showPins ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
+          )}
+
+          {canAnnotate && !defaultAnnotate && (
+            <Button
+              type="button"
+              size="sm"
+              variant={annotateMode ? "default" : "outline"}
+              onClick={toggleAnnotateMode}
+              aria-pressed={annotateMode}
+              data-action="toggle-annotate"
+            >
+              <MapPin />
+              {annotateMode ? tr("Marcando", "Marking") : tr("Marcar na arte", "Mark on the art")}
+            </Button>
           )}
 
           <button
             type="button"
             onClick={openFullscreen}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-background/90 backdrop-blur-sm border shadow-sm text-xs text-muted-foreground hover:text-foreground transition-colors"
-            title={tr("Ampliar imagem", "Enlarge image")}
+            className="a-icon-btn bordered"
+            title={tr("Ampliar", "Enlarge")}
+            aria-label={tr("Ampliar", "Enlarge")}
+            data-action="fullscreen"
           >
-            <Maximize2 className="h-3.5 w-3.5" />
+            <Maximize2 size={15} />
           </button>
-
-          {canAnnotate && (
-            <button
-              type="button"
-              onClick={toggleAnnotateMode}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg backdrop-blur-sm border shadow-sm text-xs transition-colors ${
-                annotateMode
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-background/90 text-muted-foreground hover:text-foreground"
-              }`}
-              title={annotateMode ? tr("Desativar anotações", "Turn off annotations") : tr("Ativar anotações", "Turn on annotations")}
-            >
-              <Crosshair className="h-3.5 w-3.5" />
-              {annotateMode ? tr("Anotando", "Annotating") : tr("Anotar", "Annotate")}
-            </button>
-          )}
         </div>
-
-        {!fullscreen && renderPinCountBadge(
-          "absolute top-3 left-3 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-500 text-white text-xs font-semibold shadow"
-        )}
       </div>
 
       {mounted && fullscreen && createPortal(
@@ -931,7 +923,7 @@ export function AnnotationLayer({
               <button
                 type="button"
                 onClick={toggleShowPins}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex items-center gap-1.5 whitespace-nowrap px-3 py-2 rounded-full text-sm font-medium transition-colors ${
                   showPins
                     ? "bg-white/10 text-white hover:bg-white/20"
                     : "bg-white/20 text-white"
@@ -946,20 +938,20 @@ export function AnnotationLayer({
               <button
                 type="button"
                 onClick={toggleAnnotateMode}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex items-center gap-1.5 whitespace-nowrap px-3 py-2 rounded-full text-sm font-medium transition-colors ${
                   annotateMode
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-white text-[#1b1917]"
                     : "bg-white/10 text-white hover:bg-white/20"
                 }`}
               >
-                <Crosshair className="h-4 w-4" />
-                {annotateMode ? tr("Anotando", "Annotating") : tr("Anotar", "Annotate")}
+                <MapPin className="h-4 w-4" />
+                {annotateMode ? tr("Marcando", "Marking") : tr("Marcar na arte", "Mark on the art")}
               </button>
             )}
           </div>
 
           {renderPinCountBadge(
-            "absolute top-4 left-4 z-10 flex items-center gap-1.5 px-3 py-2 rounded-full bg-orange-500 text-white text-sm font-semibold shadow-lg"
+            "absolute top-4 left-4 z-10 flex items-center gap-1.5 whitespace-nowrap px-3 py-2 rounded-full bg-[var(--coral)] text-white text-sm font-semibold shadow-lg"
           )}
 
           <div
@@ -974,6 +966,7 @@ export function AnnotationLayer({
               if (annotateMode) handleImageClick(e, true);
             }}
           >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={fullscreenImgRef}
               src={imageUrl}

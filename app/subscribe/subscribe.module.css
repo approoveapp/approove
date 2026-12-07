@@ -1,0 +1,277 @@
+/* Assinar: os quatro planos lado a lado, o que cabe no uso em destaque. */
+
+.sub {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 32px;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.main {
+  width: 100%;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 28px 32px 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.title {
+  font-size: 48px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  text-align: center;
+  text-wrap: balance;
+  max-width: 14em;
+}
+
+.lede {
+  font-size: 15px;
+  color: var(--muted-ink);
+  text-align: center;
+  max-width: 560px;
+  text-wrap: pretty;
+}
+
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--muted-ink);
+  margin-top: 4px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  margin-top: 26px;
+  align-items: stretch;
+}
+
+.plan {
+  padding: 22px 20px 20px;
+  border-radius: 20px;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--sh-1);
+  position: relative;
+  min-width: 0;
+}
+
+/* O plano em destaque fica escuro nos dois temas. */
+.plan.pop {
+  background: #1b1917;
+  color: #f4e9e1;
+  box-shadow: var(--sh-pop);
+  transform: translateY(-10px);
+}
+
+.name {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.desc {
+  font-size: 13px;
+  color: var(--muted-ink);
+  margin-top: 3px;
+  min-height: 40px;
+  text-wrap: pretty;
+}
+
+.pop .desc,
+.pop .price span {
+  color: #bdb1a5;
+}
+
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.price b {
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.price span {
+  color: var(--muted-ink);
+  font-size: 13px;
+}
+
+.feats {
+  list-style: none;
+  padding: 16px 0 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13.5px;
+  border-top: 1px solid var(--line);
+  flex: 1;
+}
+
+.pop .feats {
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+
+.feats li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+
+.feats li b {
+  font-weight: 700;
+}
+
+.feats li svg {
+  color: var(--green);
+  flex: none;
+}
+
+.pop .feats li svg {
+  color: #5fe08b;
+}
+
+.feats li.ai svg {
+  color: var(--purple);
+}
+
+.pop .feats li.ai svg {
+  color: #c08bff;
+}
+
+.fit {
+  position: absolute;
+  left: 20px;
+  top: -12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  background: #ffb200;
+  color: #1b1917;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--amber-ink);
+  white-space: nowrap;
+  margin-bottom: -6px;
+}
+
+.popBtn {
+  background: #f4e9e1 !important;
+  color: #1b1917 !important;
+}
+
+.popBtn:hover {
+  background: #fff !important;
+}
+
+.help {
+  font-size: 12.5px;
+  color: var(--muted-ink);
+  margin-top: 10px;
+  text-align: center;
+}
+
+.locked {
+  width: 100%;
+  max-width: 460px;
+  margin-top: 40px;
+  padding: 28px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: var(--sh-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.lockIc {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 1040px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 14px;
+  }
+  .plan.pop {
+    transform: none;
+  }
+  .desc {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .top {
+    padding: 16px 20px;
+  }
+  .main {
+    padding: 16px 20px 48px;
+  }
+  .title {
+    font-size: 34px;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 22px;
+  }
+}

@@ -7,7 +7,8 @@ import { findAgencyShareToken } from "@/lib/share-access";
 import { apiErrorResponse } from "@/lib/api-error";
 import { generateShareToken, randomSlugSuffix } from "@/lib/crypto-tokens";
 import { clientFieldsSchema, slugSchema } from "@/lib/validation";
-import { planAllows, planLimitResponse } from "@/lib/plan-limits";
+import { getPlanLimit, planAllows, planLabel, planLimitResponse } from "@/lib/plan-limits";
+import { postState, type PostState } from "@/lib/post-state";
 import { getEffectivePlan } from "@/lib/billing-access";
 
 const createClientSchema = clientFieldsSchema.extend({ slug: slugSchema });
@@ -24,18 +25,33 @@ export async function GET() {
         versions: {
           include: {
             posts: {
-              select: { status: true },
+              select: {
+                status: true,
+                productionStage: true,
+                scheduledAt: true,
+                attachments: {
+                  orderBy: { order: "asc" },
+                  take: 1,
+                  select: { versions: { orderBy: { version: "desc" }, take: 1, select: { url: true } } },
+                },
+              },
+              orderBy: { scheduledAt: "asc" },
             },
           },
           orderBy: { createdAt: "desc" },
           take: 1,
         },
+        reviewerLinks: {
+          orderBy: { createdAt: "asc" },
+          select: { reviewer: { select: { name: true, email: true } } },
+        },
       },
       orderBy: { createdAt: "desc" },
     });
 
+    const now = new Date();
     const clientsWithStats = await Promise.all(
-      clients.map(async (client) => {
+      clients.map(async ({ reviewerLinks, ...client }) => {
         const latestVersion = client.versions[0];
         const posts = latestVersion?.posts || [];
         // Link da agência aprova como cliente: só quem gerencia recebe.
@@ -43,20 +59,43 @@ export async function GET() {
           ? await findAgencyShareToken(latestVersion.id)
           : null;
 
+        const counts: Record<PostState, number> = { copy: 0, design: 0, review: 0, client: 0, adjust: 0, ok: 0 };
+        for (const post of posts) counts[postState(post)] += 1;
+
+        // Capas das publicações mais próximas de hoje: as que vêm a seguir, depois as últimas que saíram.
+        const withCover = posts.flatMap((post) => {
+          const url = post.attachments[0]?.versions[0]?.url;
+          return url ? [{ url, at: post.scheduledAt }] : [];
+        });
+        const upcoming = withCover.filter((item) => item.at >= now);
+        const past = withCover.filter((item) => item.at < now).reverse();
+        const covers = [...upcoming, ...past].slice(0, 4).map((item) => item.url);
+
         return {
           ...client,
+          // A lista não precisa das publicações, só dos números acima.
+          versions: client.versions.map((version) => ({ ...version, posts: undefined })),
           stats: {
             pending: posts.filter((p) => p.status === "pending").length,
             approved: posts.filter((p) => p.status === "approved").length,
             adjustments: posts.filter((p) => p.status === "adjustments").length,
             total: posts.length,
           },
+          counts,
+          covers,
+          nextAt: posts.find((post) => post.scheduledAt >= now)?.scheduledAt ?? null,
+          reviewers: reviewerLinks.map((link) => link.reviewer),
           latestToken: shareToken ?? undefined,
         };
       })
     );
 
-    return NextResponse.json({ clients: clientsWithStats, canManage });
+    const plan = getEffectivePlan(organization);
+    return NextResponse.json({
+      clients: clientsWithStats,
+      canManage,
+      plan: { label: planLabel(plan), clientLimit: getPlanLimit(plan, "clients") },
+    });
   } catch (error) {
     const handled = apiErrorResponse(error, locale);
     if (handled) return handled;

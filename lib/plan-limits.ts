@@ -25,6 +25,11 @@ const planLabels: Record<PlanName, string> = {
   enterprise: "Enterprise",
 };
 
+/** Nome do plano como aparece no painel. */
+export function planLabel(plan: string | null | undefined) {
+  return planLabels[normalizePlan(plan)];
+}
+
 type ResourceLabel = { singular: string; plural: string };
 
 const resourceLabels: Record<AppLocale, Record<LimitedResource, ResourceLabel>> = {

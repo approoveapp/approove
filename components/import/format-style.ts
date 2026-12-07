@@ -1,23 +1,17 @@
+import { Clapperboard, FileText, GalleryHorizontal, Shapes, Smartphone, Square, Video, type LucideIcon } from "lucide-react";
 import { isBrazilianLocale, type AppLocale } from "@/lib/locale";
 
-/** One color per format, the same on the progress calendar, the review and its mini calendar. */
-const STYLES: Record<string, { chip: string; dot: string }> = {
-  reels: { chip: "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200", dot: "bg-teal-600 dark:bg-teal-400" },
-  video: { chip: "bg-cyan-100 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200", dot: "bg-cyan-600 dark:bg-cyan-400" },
-  carousel: { chip: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200", dot: "bg-amber-600 dark:bg-amber-400" },
-  feed: { chip: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200", dot: "bg-violet-600 dark:bg-violet-400" },
-  stories: { chip: "bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-200", dot: "bg-pink-600 dark:bg-pink-400" },
-  article: { chip: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200", dot: "bg-sky-600 dark:bg-sky-400" },
+/** One icon per format, the same on the reading screen, the review list and its summary. */
+export const FORMAT_ICONS: Record<string, LucideIcon> = {
+  feed: Square,
+  carousel: GalleryHorizontal,
+  reels: Clapperboard,
+  stories: Smartphone,
+  video: Video,
+  article: FileText,
 };
 
-const OTHER = {
-  chip: "border border-dashed border-muted-foreground/70 bg-background text-muted-foreground",
-  dot: "border border-dashed border-muted-foreground bg-transparent",
-};
-
-export function formatStyle(format: string) {
-  return STYLES[format] ?? OTHER;
-}
+export const OTHER_FORMAT_ICON: LucideIcon = Shapes;
 
 /** "10h" / "10h30" in Portuguese, "10:00" in English. */
 export function timeLabel(time: string, locale: AppLocale) {

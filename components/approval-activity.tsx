@@ -1,14 +1,11 @@
 "use client";
 
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  INVALIDATION_REASON_COPY,
-  type InvalidationReason,
-} from "@/lib/approval-types";
-import { useLocale } from "@/components/locale-provider";
-import { localizedText } from "@/lib/locale";
+import { Check, History, MapPin, RotateCcw, Send, type LucideIcon } from "lucide-react";
+import { INVALIDATION_REASON_COPY, type InvalidationReason } from "@/lib/approval-types";
+import { useTr } from "@/components/v2/use-tr";
+import { shortDateTime } from "@/lib/format-dates";
+import { cn } from "@/lib/utils";
+import s from "@/components/workspace/workspace.module.css";
 
 export interface ActivityEvent {
   id: string;
@@ -25,93 +22,85 @@ interface ApprovalActivityProps {
   legacyApproval?: boolean;
 }
 
-function versionFromEvent(event: ActivityEvent): string | null {
+function versionFromEvent(event: ActivityEvent): number | null {
   const numbers = (event.creatives ?? [])
     .map((item) => item.versionNumber)
     .filter((value): value is number => typeof value === "number");
-  if (numbers.length === 0) return null;
-  return `v${Math.max(...numbers)}`;
+  return numbers.length === 0 ? null : Math.max(...numbers);
 }
 
+/** Histórico da aprovação: quem enviou, quem pediu ajuste, quem aprovou e qual versão. */
 export function ApprovalActivity({ events, legacyApproval }: ApprovalActivityProps) {
-  const locale = useLocale();
-  const tr = (pt: string, en: string) => localizedText(locale, pt, en);
-  const dateLocale = locale === "pt-BR" ? ptBR : undefined;
+  const { tr, locale } = useTr();
 
-  const lines = events.map((event) => {
-    const when = format(new Date(event.createdAt), "d MMM · HH:mm", { locale: dateLocale });
-    const name = event.actorNameSnapshot;
-    const version = versionFromEvent(event);
+  const lines = events
+    .map((event) => {
+      const name = event.actorNameSnapshot;
+      const version = versionFromEvent(event);
+      let text: string;
+      let Icon: LucideIcon = History;
+      let tone = "";
 
-    if (event.type === "approved") {
-      return {
-        id: event.id,
-        when,
-        text: version
-          ? tr(
-              `${name} aprovou a versão ${version}`,
-              `${name} approved version ${version}`
-            )
-          : tr(`${name} aprovou este conteúdo`, `${name} approved this content`),
-      };
-    }
+      if (event.type === "approved") {
+        Icon = Check;
+        tone = s.green;
+        text = version
+          ? tr(`${name} aprovou a versão ${version}`, `${name} approved version ${version}`)
+          : tr(`${name} aprovou`, `${name} approved`);
+      } else if (event.type === "changes_requested") {
+        Icon = MapPin;
+        tone = s.coral;
+        text = tr(`${name} pediu ajustes`, `${name} requested changes`);
+      } else if (event.type === "submitted_for_review") {
+        Icon = Send;
+        tone = s.amber;
+        text = tr(`${name} enviou para o cliente`, `${name} sent it to the client`);
+      } else if (event.type === "approval_invalidated") {
+        Icon = RotateCcw;
+        const reason = event.invalidationReason as InvalidationReason | null;
+        const copy = reason ? INVALIDATION_REASON_COPY[reason] : null;
+        text = copy ? tr(copy.pt, copy.en) : tr("A aprovação anterior deixou de valer.", "The previous approval no longer applies.");
+      } else {
+        text = event.type;
+      }
+      return { id: event.id, text, Icon, tone, when: shortDateTime(event.createdAt, locale) };
+    })
+    .reverse();
 
-    if (event.type === "changes_requested") {
-      return {
-        id: event.id,
-        when,
-        text: tr(`${name} pediu ajustes`, `${name} requested changes`),
-      };
-    }
-
-    if (event.type === "submitted_for_review") {
-      return {
-        id: event.id,
-        when,
-        text: tr("Conteúdo enviado para o cliente revisar", "Content submitted for client review"),
-      };
-    }
-
-    if (event.type === "approval_invalidated") {
-      const reason = event.invalidationReason as InvalidationReason | null;
-      const copy = reason ? INVALIDATION_REASON_COPY[reason] : null;
-      return {
-        id: event.id,
-        when,
-        text: copy
-          ? tr(copy.pt, copy.en)
-          : tr("Aprovação anterior foi invalidada.", "Previous approval was invalidated."),
-      };
-    }
-
-    return { id: event.id, when, text: event.type };
-  });
-
-  if (lines.length === 0 && !legacyApproval) return null;
+  if (lines.length === 0 && !legacyApproval) {
+    return (
+      <div className={s.thread} data-component="approval-activity">
+        <div className={s.emptyC}>
+          <History size={22} />
+          <span>{tr("Nada no histórico ainda", "No history yet")}</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <Card data-component="approval-activity">
-      <CardHeader className="py-3">
-        <CardTitle className="text-sm font-medium">
-          {tr("Atividade", "Activity")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 pt-0">
-        {legacyApproval && (
-          <p className="text-xs text-muted-foreground">
-            {tr(
-              "Aprovado (registro anterior ao histórico detalhado).",
-              "Approved (recorded before detailed history existed)."
-            )}
-          </p>
-        )}
-        {lines.map((line) => (
-          <div key={line.id} className="border-l-2 border-muted pl-3">
-            <p className="text-sm leading-snug">{line.text}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">{line.when}</p>
+    <div className={s.thread} data-component="approval-activity">
+      {lines.map((line) => (
+        <div key={line.id} className={s.tl}>
+          <span className={cn(s.tlIc, line.tone)}>
+            <line.Icon size={14} strokeWidth={2.2} />
+          </span>
+          <div className="min-w-0">
+            <p className={s.tlText}>{line.text}</p>
+            <p className={s.tlWhen}>{line.when}</p>
           </div>
-        ))}
-      </CardContent>
-    </Card>
+        </div>
+      ))}
+      {legacyApproval && (
+        <div className={s.tl}>
+          <span className={cn(s.tlIc, s.green)}>
+            <Check size={14} strokeWidth={2.2} />
+          </span>
+          <div className="min-w-0">
+            <p className={s.tlText}>{tr("Aprovada antes do histórico detalhado", "Approved before detailed history existed")}</p>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

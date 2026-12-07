@@ -1,17 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Loader2, ArrowLeft } from "lucide-react";
-import { useLocale } from "@/components/locale-provider";
-import { localizedText } from "@/lib/locale";
+import { MailCheck } from "lucide-react";
+import { useTr } from "@/components/v2/use-tr";
+import { AuthAlert, AuthBack, AuthField, AuthInput, AuthTitle, SubmitButton } from "@/components/account/auth-ui";
+import s from "@/components/account/account.module.css";
 
 export default function ForgotPasswordPage() {
-  const locale = useLocale();
-  const tr = (pt: string, en: string) => localizedText(locale, pt, en);
+  const { tr } = useTr();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -45,74 +41,55 @@ export default function ForgotPasswordPage() {
 
   if (sent) {
     return (
-      <div className="space-y-6">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight lg:hidden">Approove</h1>
-          <h2 className="text-2xl font-semibold tracking-tight">{tr("Verifique seu e-mail", "Check your email")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {tr("Se", "If")} <strong>{email}</strong> {tr("estiver cadastrado, enviamos um link para redefinir sua senha. O link expira em 1 hora.", "is registered, we sent a password reset link. It expires in 1 hour.")}
-          </p>
-        </div>
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {tr("Voltar para o login", "Back to login")}
-        </Link>
-      </div>
+      <>
+        <span className={`${s.okIcon} ${s.mail}`}>
+          <MailCheck size={22} aria-hidden="true" />
+        </span>
+        <AuthTitle
+          title={tr("Verifique seu e-mail", "Check your email")}
+          lede={
+            <>
+              {tr("Se", "If")} <b>{email}</b>{" "}
+              {tr(
+                "estiver cadastrado, enviamos um link para redefinir sua senha. O link expira em 1 hora.",
+                "is registered, we sent a password reset link. It expires in 1 hour."
+              )}
+            </>
+          }
+        />
+        <AuthBack href="/login">{tr("Voltar para o login", "Back to login")}</AuthBack>
+      </>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight lg:hidden">Approove</h1>
-        <h2 className="text-2xl font-semibold tracking-tight">{tr("Esqueceu sua senha?", "Forgot your password?")}</h2>
-        <p className="text-sm text-muted-foreground">
-          {tr("Informe seu e-mail e enviaremos um link para redefinir sua senha.", "Enter your email and we’ll send you a password reset link.")}
-        </p>
-      </div>
+    <>
+      <AuthBack href="/login">{tr("Voltar", "Back")}</AuthBack>
+      <AuthTitle
+        title={tr("Esqueceu a senha?", "Forgot your password?")}
+        lede={tr("Mandamos um link para você criar outra.", "We'll send a link so you can create a new one.")}
+      />
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <div className="p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg">
-            {error}
-          </div>
-        )}
+      <form onSubmit={handleSubmit}>
+        {error && <AuthAlert>{error}</AuthAlert>}
 
-        <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
-          <Input
+        <AuthField label="Email" htmlFor="email">
+          <AuthInput
             id="email"
             type="email"
-            placeholder="seu@email.com"
+            autoComplete="email"
+            placeholder={tr("voce@agencia.com.br", "you@agency.com")}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
             disabled={loading}
           />
-        </div>
+        </AuthField>
 
-        <Button type="submit" className="w-full h-11" disabled={loading}>
-          {loading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              {tr("Enviando...", "Sending...")}
-            </>
-          ) : (
-            tr("Enviar link de redefinição", "Send reset link")
-          )}
-        </Button>
+        <SubmitButton loading={loading} loadingLabel={tr("Enviando...", "Sending...")}>
+          {tr("Enviar link", "Send link")}
+        </SubmitButton>
       </form>
-
-      <Link
-        href="/login"
-        className="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {tr("Voltar para o login", "Back to login")}
-      </Link>
-    </div>
+    </>
   );
 }

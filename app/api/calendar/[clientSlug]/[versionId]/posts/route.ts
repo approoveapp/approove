@@ -2,7 +2,7 @@ import { withImportMediaAccess } from "@/lib/import/private-media-url";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestLocale } from "@/lib/request-locale";
 import { prisma } from "@/lib/prisma";
-import { authorizeCalendarView, rolePermissions, touchInviteAccess } from "@/lib/share-access";
+import { authorizeCalendarView, findAgencyShareToken, rolePermissions, touchInviteAccess } from "@/lib/share-access";
 import { attachmentVersionInclude } from "@/lib/attachment-slides";
 import { serializeAgencyPost, serializeClientPost } from "@/lib/post-serializer";
 import { apiErrorResponse } from "@/lib/api-error";
@@ -66,6 +66,17 @@ export async function GET(
       },
     });
 
+    // Nome do cliente e da agência para o cabeçalho; o link do cliente só vai para quem gerencia.
+    const [version, shareToken] = await Promise.all([
+      prisma.calendarVersion.findUnique({
+        where: { id: authResult.calendarVersionId },
+        select: { client: { select: { name: true, organization: { select: { name: true } } } } },
+      }),
+      authResult.isAgency && authResult.canManage
+        ? findAgencyShareToken(authResult.calendarVersionId)
+        : Promise.resolve(null),
+    ]);
+
     const serialized = authResult.isAgency
       ? posts.map(serializeAgencyPost)
       : posts.map(serializeClientPost);
@@ -73,6 +84,9 @@ export async function GET(
     return NextResponse.json({
       posts: withImportMediaAccess(serialized, token),
       isAdmin: authResult.isAgency,
+      client: { name: version?.client.name ?? "" },
+      organization: { name: version?.client.organization.name ?? "" },
+      ...(authResult.isAgency ? { canManage: authResult.canManage, shareToken } : {}),
       access: authResult.isAgency
         ? {
             reviewer: null,

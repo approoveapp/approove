@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 import { requireOrganization } from "@/lib/auth";
 import { redirectForAuthError } from "@/lib/auth-redirect";
 import { shouldRedirectFromSubscribe, subscribeCopyKind } from "@/lib/billing-access";
@@ -28,7 +29,12 @@ export default async function SubscribePage() {
   const locale = await getBillingLocale();
   const canManageBilling =
     membership.role === "owner" || membership.role === "admin";
-  const foundingOffer = await getFoundingOffer();
+  const [foundingOffer, clients, members, posts] = await Promise.all([
+    getFoundingOffer(),
+    prisma.client.count({ where: { organizationId: organization.id } }),
+    prisma.membership.count({ where: { organizationId: organization.id } }),
+    prisma.postItem.count({ where: { calendarVersion: { client: { organizationId: organization.id } } } }),
+  ]);
 
   return (
     <SubscribePlans
@@ -37,6 +43,7 @@ export default async function SubscribePage() {
       canManageBilling={canManageBilling}
       copyKind={subscribeCopyKind(organization)}
       foundingOffer={foundingOffer ? foundingOfferLabel(foundingOffer, locale) : null}
+      usage={{ clients, members, posts }}
     />
   );
 }

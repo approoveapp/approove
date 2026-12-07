@@ -4,8 +4,7 @@ import { Film, ImageIcon } from "lucide-react";
 import { AnnotationLayer } from "./annotation-layer";
 import type { AnnotationPin } from "@/lib/types";
 import { isVideoUrl, type MediaType } from "@/lib/media-utils";
-import { useLocale } from "@/components/locale-provider";
-import { localizedText } from "@/lib/locale";
+import s from "@/components/workspace/workspace.module.css";
 
 interface SlideMediaPreviewProps {
   url: string;
@@ -21,8 +20,11 @@ interface SlideMediaPreviewProps {
   ) => void;
   onPinResolve?: (pinId: string, resolved: boolean) => void;
   onPinDelete?: (pinId: string) => void;
+  annotateSignal?: number;
+  defaultAnnotate?: boolean;
 }
 
+/** Uma peça em tamanho grande: imagem com pins ou vídeo com controles. */
 export function SlideMediaPreview({
   url,
   mediaType,
@@ -32,27 +34,15 @@ export function SlideMediaPreview({
   onPinCreate,
   onPinResolve,
   onPinDelete,
+  annotateSignal,
+  defaultAnnotate,
 }: SlideMediaPreviewProps) {
-  const locale = useLocale();
-  const tr = (pt: string, en: string) => localizedText(locale, pt, en);
   const isVideo = mediaType === "video" || isVideoUrl(url);
 
   if (isVideo) {
     return (
-      <div className="relative h-full w-full flex flex-col items-center justify-center bg-black/90 rounded-md overflow-hidden">
-        <video
-          src={url}
-          controls
-          playsInline
-          className="max-h-full max-w-full w-full h-full object-contain"
-        />
-        <div className="absolute top-2 left-2 flex items-center gap-1 rounded bg-background/90 px-2 py-1 text-[10px] font-medium">
-          <Film className="h-3 w-3" />
-          {tr("Vídeo", "Video")}
-        </div>
-        <p className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] text-white/70 bg-black/50 px-2 py-0.5 rounded">
-          {tr("Pins disponíveis apenas em imagens", "Pins are only available on images")}
-        </p>
+      <div className={s.videoBox} data-section="video">
+        <video src={url} controls playsInline />
       </div>
     );
   }
@@ -66,30 +56,28 @@ export function SlideMediaPreview({
       onPinDelete={onPinDelete}
       canAnnotate={canAnnotate}
       author={author}
+      annotateSignal={annotateSignal}
+      defaultAnnotate={defaultAnnotate}
     />
   );
 }
 
+/** Miniatura que preenche o quadro: vídeo mostra o primeiro quadro. */
 export function SlideMediaThumb({ url, mediaType }: { url: string; mediaType?: MediaType }) {
-  const locale = useLocale();
   const isVideo = mediaType === "video" || isVideoUrl(url);
 
-  if (isVideo) {
-    return (
-      <div className="w-full h-full bg-muted rounded flex flex-col items-center justify-center gap-1">
-        <Film className="h-5 w-5 text-muted-foreground" />
-        <span className="text-[9px] text-muted-foreground">{localizedText(locale, "Vídeo", "Video")}</span>
-      </div>
-    );
+  if (isVideo && url) {
+    return <video src={url} muted playsInline preload="metadata" className="h-full w-full object-cover" />;
   }
 
   if (url) {
-    return <img src={url} alt="" className="w-full h-full object-cover rounded" />;
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={url} alt="" className="h-full w-full object-cover" />;
   }
 
   return (
-    <div className="w-full h-full bg-muted rounded flex items-center justify-center">
-      <ImageIcon className="h-5 w-5 text-muted-foreground" />
-    </div>
+    <span className="flex h-full w-full items-center justify-center bg-[var(--sand)] text-[var(--faint)]">
+      {isVideo ? <Film className="h-5 w-5" /> : <ImageIcon className="h-5 w-5" />}
+    </span>
   );
 }
