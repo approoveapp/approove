@@ -331,8 +331,15 @@ async function suite(db: Client) {
   });
   await check("código fica só como hash no banco", async () => {
     const jar = new Jar();
-    expectEqual((await http(jar, "POST", "/api/auth/send-code", { email: "review@approove.com" })).status, 200);
+    const { status } = await http(jar, "POST", "/api/auth/send-code", { email: "review@approove.com" });
     const row = await one(db, `SELECT codeHash FROM LoginCode WHERE email = 'review@approove.com'`);
+    if (PROD) {
+      // `next start` roda sem e-mail configurado: o envio falha à vista e nenhum código é emitido.
+      expectEqual(status, 500);
+      expectTrue(!row, "código emitido sem e-mail configurado");
+      return;
+    }
+    expectEqual(status, 200);
     expectTrue(/^[0-9a-f]{64}$/.test(String(row?.codeHash)), "codeHash não é sha256");
   });
   await check("send-code não revela se o e-mail existe", async () => {
@@ -347,7 +354,9 @@ async function suite(db: Client) {
     for (let i = 0; i < 4; i++) {
       statuses.push((await http(new Jar(), "POST", "/api/auth/send-code", { email: "limite@qa.test" })).status);
     }
-    expectEqual(statuses.join(","), "200,200,200,429");
+    // Em `next start` não há e-mail configurado: cada pedido dentro do limite falha com 500.
+    const allowed = PROD ? 500 : 200;
+    expectEqual(statuses.join(","), `${allowed},${allowed},${allowed},429`);
   });
 
   console.log("\n#2 Revisor removido");
