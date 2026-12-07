@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Reveal } from "@/components/landing/reveal";
 import { MaskedWords } from "@/components/landing/masked-words";
-import { Parallax } from "@/components/landing/parallax";
 import { Eyebrow, PillLink, TrialNote } from "@/components/landing/ui";
 import { cream, green, ink } from "@/components/landing/tokens";
 import { localizedText, type AppLocale } from "@/lib/locale";
@@ -65,16 +64,7 @@ export function LandingFinalCta({
           </div>
         </div>
 
-        <Parallax speed={0.12}>
-          <p
-            aria-hidden
-            className="mt-16 select-none text-center text-[clamp(4rem,17vw,15rem)] font-extrabold leading-[0.8] tracking-[-0.05em]"
-            style={{ color: "rgba(244,233,225,0.1)" }}
-          >
-            approove
-          </p>
-        </Parallax>
-        <p className="mt-8 pb-2 text-center text-xs font-medium" style={{ color: "rgba(244,233,225,0.35)" }}>
+        <p className="mt-14 pb-2 text-center text-xs font-medium" style={{ color: "rgba(244,233,225,0.35)" }}>
           © {new Date().getFullYear()} Approove. {tr("Todos os direitos reservados.", "All rights reserved.")}
         </p>
       </div>
