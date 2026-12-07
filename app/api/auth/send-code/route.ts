@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { localizedText } from "@/lib/locale";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { sendEmail } from "@/lib/email";
+import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { buildLoginCodeEmail } from "@/lib/email-templates/login-code";
 import { getRequestLocale } from "@/lib/request-locale";
 import { emailSchema } from "@/lib/email-address";
@@ -17,6 +17,15 @@ const schema = z.object({
 // Mesma resposta para e-mail cadastrado ou não: o endpoint não revela contas.
 const GENERIC_RESPONSE = { success: true };
 
+function sendFailedResponse(locale: Awaited<ReturnType<typeof getRequestLocale>>) {
+  return NextResponse.json(
+    {
+      error: localizedText(locale, "Erro ao enviar o código. Tente novamente.", "Couldn't send the code. Please try again."),
+    },
+    { status: 500 }
+  );
+}
+
 export async function POST(request: NextRequest) {
   const locale = await getRequestLocale();
   try {
@@ -24,6 +33,13 @@ export async function POST(request: NextRequest) {
 
     await enforceRateLimit("sendCodeIp", clientIp(request.headers));
     await enforceRateLimit("sendCodeEmail", email);
+
+    // Sem e-mail configurado em produção o código nunca chega: falha visível, não sucesso.
+    // A checagem vem antes de procurar a conta, para o erro ser o mesmo com ou sem cadastro.
+    if (!isEmailConfigured() && process.env.NODE_ENV === "production") {
+      console.error("[send-code] Login code email not sent: email not configured");
+      return sendFailedResponse(locale);
+    }
 
     const user = await prisma.user.findUnique({
       where: { email },
@@ -48,23 +64,10 @@ export async function POST(request: NextRequest) {
       text: emailContent.text,
     });
 
-    // Sem e-mail configurado em produção o código nunca chega: falha visível, não sucesso.
-    const emailUnavailable = result.skipped && process.env.NODE_ENV === "production";
-    if (!result.ok && (!result.skipped || emailUnavailable)) {
-      console.error(
-        "[send-code] Login code email not sent:",
-        result.skipped ? "email not configured" : result.error
-      );
-      return NextResponse.json(
-        {
-          error: localizedText(
-            locale,
-            "Erro ao enviar o código. Tente novamente.",
-            "Couldn't send the code. Please try again."
-          ),
-        },
-        { status: 500 }
-      );
+    // Em desenvolvimento, sem e-mail configurado, o envio é pulado e o fluxo segue.
+    if (!result.ok && !result.skipped) {
+      console.error("[send-code] Login code email not sent:", result.error);
+      return sendFailedResponse(locale);
     }
 
     return NextResponse.json(GENERIC_RESPONSE);
