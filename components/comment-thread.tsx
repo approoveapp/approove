@@ -41,12 +41,13 @@ export function CommentThread({
   };
 
   return (
-    <Card className="h-full flex flex-col" data-component="comment-thread">
+    <Card data-component="comment-thread">
       <CardHeader>
         <CardTitle className="text-sm font-medium">{tr("Comentários", "Comments")}</CardTitle>
       </CardHeader>
-      <CardContent className="flex-1 flex flex-col gap-4 overflow-hidden">
-        <div className="flex-1 overflow-y-auto space-y-3" data-section="comments-list">
+      {/* Sem rolagem própria: a lista cresce e a coluna rola. Nada aqui pode ter overflow, senão o sticky do formulário quebra. */}
+      <CardContent className="flex flex-col gap-4">
+        <div className="space-y-3" data-section="comments-list">
           {comments.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-4">
               {tr("Nenhum comentário ainda", "No comments yet")}
@@ -80,7 +81,12 @@ export function CommentThread({
         </div>
 
         {canComment && (
-          <form onSubmit={handleSubmit} className="space-y-2" data-section="new-comment-form">
+          <form
+            onSubmit={handleSubmit}
+            // Fica visível no rodapé da área que rola enquanto o card de comentários está na tela.
+            className="sticky bottom-0 z-10 -mx-6 -mb-6 space-y-2 rounded-b-lg border-t bg-card px-6 pb-6 pt-3"
+            data-section="new-comment-form"
+          >
             <div className="flex gap-2">
               <input
                 type="text"
