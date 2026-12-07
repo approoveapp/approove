@@ -24,15 +24,10 @@ export async function TrialBanner() {
       : tr(`Teste grátis · ${days} dias restantes`, `Free trial · ${days} days left`);
 
   return (
-    <div className="flex items-center gap-3 text-sm">
-      <span className={urgent ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground"}>
-        {label}
-      </span>
+    <div className="flex items-center gap-2 pr-1">
+      <span className={`a-chip plain ${urgent ? "a-c-amber" : "a-c-mute"}`}>{label}</span>
       {urgent && canManageWorkspace(membership.role) && (
-        <Link
-          href="/dashboard/settings"
-          className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground"
-        >
+        <Link href="/dashboard/settings" className="a-btn a-btn-primary sm">
           {tr("Escolher plano", "Choose a plan")}
         </Link>
       )}

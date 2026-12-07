@@ -5,25 +5,33 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-[7px] whitespace-nowrap rounded-full border border-transparent text-[13.5px] font-semibold transition-[background,box-shadow,border-color,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default:
+          "bg-[var(--ink)] text-[var(--paper)] shadow-[0_1px_2px_rgba(27,25,23,0.25),inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-[var(--blue)] hover:text-white",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+          "bg-[var(--surface)] border-[color-mix(in_srgb,var(--coral)_40%,var(--line))] text-[var(--coral-ink)] shadow-[var(--sh-1)] hover:bg-[var(--coral-soft)]",
         outline:
-          "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
+          "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-1)] hover:border-[var(--line-strong)]",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--sand)]",
+        ghost: "text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]",
+        link: "text-[var(--blue-ink)] underline-offset-4 hover:underline rounded-md",
+        blue: "bg-[var(--blue)] text-white shadow-[0_1px_2px_rgba(0,82,159,0.35),inset_0_1px_0_rgba(255,255,255,0.18)] hover:brightness-95",
+        green:
+          "bg-[var(--green)] text-white shadow-[0_1px_2px_rgba(10,107,42,0.35),inset_0_1px_0_rgba(255,255,255,0.2)] hover:brightness-95",
+        /** Ações feitas com IA: borda em degradê e ícone roxo. */
+        ai: "a-btn-ai",
+        aiSolid: "a-btn-ai solid",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-md px-8",
-        icon: "h-10 w-10",
+        default: "h-9 px-[15px]",
+        sm: "h-[30px] px-[11px] text-[12.5px] gap-1.5 [&_svg]:size-3.5",
+        lg: "h-11 px-5 text-[15px]",
+        xl: "h-[52px] px-[26px] text-base",
+        icon: "h-9 w-9 rounded-[10px]",
       },
     },
     defaultVariants: {

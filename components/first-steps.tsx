@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { ArrowRight, Check, ExternalLink } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/components/locale-provider";
 import { localizedText } from "@/lib/locale";
@@ -86,68 +85,66 @@ export function FirstSteps({ clients, aiImport }: { clients: FirstStepsClient[];
   const currentIndex = steps.findIndex((step) => !step.done);
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <CardTitle className="text-lg">{tr("Primeiros passos", "Get started")}</CardTitle>
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {tr(`${doneCount} de ${steps.length}`, `${doneCount} of ${steps.length}`)}
-          </span>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {tr(
-            "Leve um post do seu calendário até a aprovação do cliente.",
-            "Take one post from your calendar to your client's approval."
-          )}
-        </p>
-      </CardHeader>
-      <CardContent>
-        <ol className="space-y-3">
-          {steps.map((step, index) => {
-            const current = index === currentIndex;
-            return (
-              <li
-                key={step.title}
-                className={`flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center ${current ? "border-primary/50 bg-primary/5" : ""}`}
+    <section className="a-card overflow-hidden">
+      <div className="a-card-head">
+        <h2 className="a-h2">{tr("Primeiros passos", "Get started")}</h2>
+        <span className="a-count">{tr(`${doneCount} de ${steps.length}`, `${doneCount} of ${steps.length}`)}</span>
+        <span className="a-grow" />
+        <span className="text-[12.5px] text-[var(--muted-ink)] max-md:hidden">
+          {tr("Leve uma publicação até a aprovação do cliente.", "Take one post to your client's approval.")}
+        </span>
+      </div>
+      <ol>
+        {steps.map((step, index) => {
+          const current = index === currentIndex;
+          return (
+            <li
+              key={step.title}
+              className="flex flex-col gap-3 border-t border-[var(--line-2)] py-3 pl-[18px] pr-4 sm:flex-row sm:items-center"
+              style={current ? { background: "var(--surface-2)" } : undefined}
+            >
+              <span
+                className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full text-[12.5px] font-bold"
+                style={
+                  step.done
+                    ? { background: "var(--green)", color: "#fff" }
+                    : current
+                      ? { background: "var(--ink)", color: "var(--paper)" }
+                      : { background: "var(--line-2)", color: "var(--muted-ink)" }
+                }
+                aria-hidden
               >
-                <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                    step.done ? "bg-green-600 text-white" : current ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                  }`}
-                  aria-hidden
-                >
-                  {step.done ? <Check className="h-4 w-4" /> : index + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className={`font-medium ${step.done ? "text-muted-foreground line-through" : ""}`}>
-                    {step.title}
-                    {step.done && <span className="sr-only"> ({tr("concluído", "done")})</span>}
-                  </p>
-                  {!step.done && <p className="mt-0.5 text-sm text-muted-foreground">{step.description}</p>}
-                </div>
-                {!step.done && step.action && (
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    {index === 2 && previewHref && (
-                      <Button asChild variant="outline" size="sm">
-                        <a href={previewHref} target="_blank" rel="noopener noreferrer">
-                          <ExternalLink className="mr-2 h-4 w-4" />
-                          {tr("Ver como o cliente", "Preview as client")}
-                        </a>
-                      </Button>
-                    )}
-                    <Button asChild size="sm" variant={current ? "default" : "outline"}>
-                      <Link href={step.action.href}>
-                        {step.action.label}
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </Link>
+                {step.done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : index + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className={`a-t1 ${step.done ? "text-[var(--muted-ink)] line-through" : ""}`}>
+                  {step.title}
+                  {step.done && <span className="sr-only"> ({tr("concluído", "done")})</span>}
+                </p>
+                {current && <p className="mt-0.5 text-[12.5px] text-[var(--muted-ink)]">{step.description}</p>}
+              </div>
+              {!step.done && step.action && (
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  {index === 2 && previewHref && (
+                    <Button asChild variant="outline" size="sm">
+                      <a href={previewHref} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink />
+                        {tr("Ver como o cliente", "Preview as client")}
+                      </a>
                     </Button>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      </CardContent>
-    </Card>
+                  )}
+                  <Button asChild size="sm" variant={current ? "default" : "outline"}>
+                    <Link href={step.action.href}>
+                      {step.action.label}
+                      <ArrowRight />
+                    </Link>
+                  </Button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
