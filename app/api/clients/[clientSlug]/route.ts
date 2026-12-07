@@ -65,9 +65,17 @@ export async function GET(
       })),
     };
 
+    // Quem revisa pelo cliente, para o cabeçalho da página.
+    const reviewerLinks = await prisma.clientReviewerClient.findMany({
+      where: { clientId: client.id },
+      orderBy: { createdAt: "asc" },
+      select: { reviewer: { select: { name: true, email: true } } },
+    });
+
     return NextResponse.json({
       client: clientWithShareToken,
       canManage,
+      reviewers: reviewerLinks.map((link) => link.reviewer),
     });
   } catch (error) {
     const handled = apiErrorResponse(error, locale);

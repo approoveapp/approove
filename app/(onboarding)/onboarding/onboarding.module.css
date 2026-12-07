@@ -1,0 +1,272 @@
+/* Primeiros passos: tela cheia em creme, uma pergunta por vez. */
+
+.ob {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 80px;
+  padding: 22px 32px;
+}
+
+.main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 72px;
+  align-items: center;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 32px 72px;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.steps {
+  display: flex;
+  gap: 6px;
+}
+
+.steps i {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  transition: background 0.2s;
+}
+
+.steps i[data-on="true"] {
+  background: var(--ink);
+}
+
+.title {
+  font-size: 56px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+.hint {
+  font-size: 16px;
+  color: var(--muted-ink);
+  margin-top: -6px;
+  text-wrap: pretty;
+}
+
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 16px 18px 16px 16px;
+  border-radius: 18px;
+  background: var(--paper);
+  border: 1.5px solid transparent;
+  box-shadow: var(--sh-1);
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+button.opt {
+  cursor: pointer;
+}
+
+button.opt:hover {
+  border-color: var(--line-strong);
+}
+
+.opt[aria-checked="true"],
+.opt[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--sh-2);
+}
+
+.opt:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.opt.slim {
+  padding: 11px 18px 11px 12px;
+  gap: 14px;
+}
+
+.opt.slim .optText b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ic {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.ic.sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.optText {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.optText b {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.optText span {
+  display: block;
+  font-size: 13.5px;
+  color: var(--muted-ink);
+  margin-top: 2px;
+}
+
+.radio {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface);
+  flex: none;
+  transition: border 0.12s;
+}
+
+.opt[aria-checked="true"] .radio {
+  border: 5.5px solid var(--ink);
+}
+
+.box {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--paper);
+}
+
+.opt[aria-pressed="true"] .box {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.range {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 18px 18px 16px;
+  position: relative;
+}
+
+.range b {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.range span {
+  font-size: 13.5px;
+  color: var(--muted-ink);
+}
+
+.range .radio {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.actions > :last-child {
+  margin-left: auto;
+}
+
+@media (max-width: 900px) {
+  .main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+    align-content: start;
+    padding: 8px 20px 40px;
+  }
+  .top {
+    min-height: 64px;
+    padding: 16px 20px;
+  }
+  .title {
+    font-size: 38px;
+    line-height: 1.02;
+  }
+  .intro {
+    gap: 14px;
+  }
+  .hint {
+    margin-top: -2px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 420px) {
+  .optText b {
+    font-size: 16px;
+  }
+  .actions {
+    flex-wrap: wrap-reverse;
+  }
+  .actions > :last-child {
+    width: 100%;
+  }
+}

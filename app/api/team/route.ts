@@ -6,8 +6,8 @@ import { z } from "zod";
 import { apiErrorResponse } from "@/lib/api-error";
 import { emailSchema } from "@/lib/email-address";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { planAllows, planLimitResponse } from "@/lib/plan-limits";
-import { getEffectivePlan } from "@/lib/billing-access";
+import { getPlanLimit, planAllows, planLabel, planLimitResponse } from "@/lib/plan-limits";
+import { getAccessState, getEffectivePlan } from "@/lib/billing-access";
 import { sendEmail } from "@/lib/email";
 import { buildMemberInviteEmail } from "@/lib/email-templates/member-invite";
 import { getRequestLocale } from "@/lib/request-locale";
@@ -39,9 +39,35 @@ export async function GET() {
       orderBy: [{ role: "asc" }, { createdAt: "asc" }],
     });
 
+    // Em mãos agora: o que cada pessoa tem em produção ou com ajuste pedido.
+    const inHand = await prisma.postItem.findMany({
+      where: {
+        assigneeId: { in: members.map((member) => member.userId) },
+        status: { not: "approved" },
+        calendarVersion: { client: { organizationId: organization.id } },
+        OR: [{ status: "adjustments" }, { productionStage: { not: "ready_for_client" } }],
+      },
+      select: { assigneeId: true, status: true },
+    });
+    const load: Record<string, { production: number; adjust: number }> = {};
+    for (const post of inHand) {
+      if (!post.assigneeId) continue;
+      const entry = (load[post.assigneeId] ??= { production: 0, adjust: 0 });
+      if (post.status === "adjustments") entry.adjust += 1;
+      else entry.production += 1;
+    }
+
+    const plan = getEffectivePlan(organization);
+
     return NextResponse.json({
       members,
       viewer: { membershipId: membership.id, role: membership.role },
+      load,
+      seats: {
+        used: members.length,
+        limit: getPlanLimit(plan, "members"),
+        planLabel: getAccessState(organization).kind === "trial_active" ? null : planLabel(plan),
+      },
     });
   } catch (error) {
     if (error instanceof Error && error.message === "Unauthorized") {

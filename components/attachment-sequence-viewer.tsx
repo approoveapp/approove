@@ -1,24 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { Swiper, SwiperSlide } from "swiper/react";
-import { Navigation, Pagination, Keyboard } from "swiper/modules";
+import { useRef } from "react";
 import { ChevronLeft, ChevronRight, LayoutGrid, Square } from "lucide-react";
-import { SlideMediaPreview } from "./slide-media-preview";
-import { useLocale } from "@/components/locale-provider";
-import { localizedText } from "@/lib/locale";
+import { SlideMediaPreview, SlideMediaThumb } from "./slide-media-preview";
+import { useTr } from "@/components/v2/use-tr";
 import { AttachmentSlideGrid } from "./attachment-slide-grid";
 import { getAttachmentAspectRatio } from "./post-material-form";
 import type { AttachmentVersion } from "@/lib/types";
-import {
-  isSequenceAttachment,
-  resolveVersionSlides,
-  type AttachmentVersionRecord,
-} from "@/lib/attachment-slides";
-
-import "swiper/css";
-import "swiper/css/navigation";
-import "swiper/css/pagination";
+import { resolveVersionSlides, type AttachmentVersionRecord } from "@/lib/attachment-slides";
+import { cn } from "@/lib/utils";
+import s from "@/components/workspace/workspace.module.css";
 
 export type SequenceViewMode = "grid" | "single";
 
@@ -29,34 +20,17 @@ export function ViewModeToggle({
   value: SequenceViewMode;
   onChange: (mode: SequenceViewMode) => void;
 }) {
-  const locale = useLocale();
-  const tr = (pt: string, en: string) => localizedText(locale, pt, en);
+  const { tr } = useTr();
   const options: { mode: SequenceViewMode; label: string; Icon: typeof LayoutGrid }[] = [
-    { mode: "grid", label: "Grid", Icon: LayoutGrid },
-    { mode: "single", label: tr("Individual", "Single"), Icon: Square },
+    { mode: "grid", label: tr("Grade", "Grid"), Icon: LayoutGrid },
+    { mode: "single", label: tr("Uma a uma", "One by one"), Icon: Square },
   ];
 
   return (
-    <div
-      role="radiogroup"
-      aria-label={tr("Modo de visualização", "View mode")}
-      className="inline-flex shrink-0 items-center rounded-md border bg-background/90 p-0.5 shadow-sm"
-      data-section="view-mode-toggle"
-    >
+    <div role="group" aria-label={tr("Modo de visualização", "View mode")} className={cn("a-seg", s.seg)} data-section="view-mode-toggle">
       {options.map(({ mode, label, Icon }) => (
-        <button
-          key={mode}
-          type="button"
-          role="radio"
-          aria-checked={value === mode}
-          onClick={() => onChange(mode)}
-          className={`flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors ${
-            value === mode
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Icon className="h-3.5 w-3.5" />
+        <button key={mode} type="button" aria-pressed={value === mode} onClick={() => onChange(mode)} data-view={mode}>
+          <Icon size={14} />
           {label}
         </button>
       ))}
@@ -69,7 +43,9 @@ interface AttachmentSequenceViewerProps {
   version: AttachmentVersionRecord;
   viewMode: SequenceViewMode;
   onViewModeChange: (mode: SequenceViewMode) => void;
-  /** Habilita adicionar, reordenar e remover slides no grid. */
+  slideIndex: number;
+  onSlideIndexChange: (index: number) => void;
+  /** Habilita adicionar, reordenar e remover slides na grade. */
   onVersionUpdated?: (version: AttachmentVersion) => void;
   canAnnotate?: boolean;
   author?: "agency" | "client";
@@ -83,27 +59,32 @@ interface AttachmentSequenceViewerProps {
   ) => void;
   onPinResolve?: (pinId: string, resolved: boolean) => void;
   onPinDelete?: (pinId: string) => void;
+  annotateSignal?: number;
+  defaultAnnotate?: boolean;
 }
 
+/** As peças de uma versão: em grade ou uma a uma, com a tira de miniaturas. */
 export function AttachmentSequenceViewer({
   attachmentType,
   version,
   viewMode,
   onViewModeChange,
+  slideIndex,
+  onSlideIndexChange,
   onVersionUpdated,
   canAnnotate = false,
   author = "agency",
   onPinCreate,
   onPinResolve,
   onPinDelete,
+  annotateSignal,
+  defaultAnnotate,
 }: AttachmentSequenceViewerProps) {
-  const locale = useLocale();
-  const tr = (pt: string, en: string) => localizedText(locale, pt, en);
+  const { tr } = useTr();
   const slides = resolveVersionSlides(version);
-  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
-  const safeIndex = Math.min(activeSlideIndex, Math.max(slides.length - 1, 0));
+  const safeIndex = Math.min(slideIndex, Math.max(slides.length - 1, 0));
   const currentSlide = slides[safeIndex];
-  const showCarousel = isSequenceAttachment(attachmentType, slides.length);
+  const touchStart = useRef<number | null>(null);
 
   if (viewMode === "grid") {
     return (
@@ -114,106 +95,95 @@ export function AttachmentSequenceViewer({
         aspectRatio={getAttachmentAspectRatio(attachmentType)}
         onVersionUpdated={onVersionUpdated}
         onOpenSlide={(index) => {
-          setActiveSlideIndex(index);
+          onSlideIndexChange(index);
           onViewModeChange("single");
         }}
       />
     );
   }
 
-  const renderSlide = (
-    slide: (typeof slides)[number],
-    onPinForSlide?: (
-      xPercent: number,
-      yPercent: number,
-      text: string,
-      pinAuthor: "agency" | "client"
-    ) => void
-  ) => (
-    <SlideMediaPreview
-      url={slide.url}
-      mediaType={slide.mediaType}
-      pins={slide.pins}
-      canAnnotate={canAnnotate && slide.mediaType !== "video"}
-      author={author}
-      onPinCreate={onPinForSlide}
-      onPinResolve={onPinResolve}
-      onPinDelete={onPinDelete}
-    />
-  );
-
-  if (!showCarousel) {
-    return (
-      <div className="absolute inset-0 px-4 pb-4 pt-1">
-        {renderSlide(
-          currentSlide,
-          onPinCreate
-            ? (x, y, text, pinAuthor) =>
-                onPinCreate(version.id, x, y, text, pinAuthor, currentSlide.id)
-            : undefined
-        )}
-      </div>
-    );
-  }
+  if (!currentSlide) return null;
+  const many = slides.length > 1;
+  const go = (by: number) => onSlideIndexChange(Math.min(Math.max(safeIndex + by, 0), slides.length - 1));
 
   return (
-    <div className="absolute inset-0 px-4 pb-4 pt-1 flex flex-col min-h-0">
-      <div className="relative flex-1 min-h-0">
-        <Swiper
-          modules={[Navigation, Pagination, Keyboard]}
-          initialSlide={safeIndex}
-          navigation={{
-            prevEl: `.slide-prev-${version.id}`,
-            nextEl: `.slide-next-${version.id}`,
+    <>
+      <div className={cn(s.solo, !many && s.soloNoFilm)} data-section="solo">
+        {many && (
+          <button
+            type="button"
+            className={cn("a-icon-btn bordered round", s.soloNav)}
+            onClick={() => go(-1)}
+            disabled={safeIndex === 0}
+            aria-label={tr("Slide anterior", "Previous slide")}
+            data-action="slide-prev"
+          >
+            <ChevronLeft size={18} />
+          </button>
+        )}
+        <div
+          className={s.soloFrame}
+          onTouchStart={(event) => {
+            touchStart.current = event.touches[0]?.clientX ?? null;
           }}
-          pagination={{
-            clickable: true,
-            dynamicBullets: true,
+          onTouchEnd={(event) => {
+            if (touchStart.current == null || !many) return;
+            const delta = (event.changedTouches[0]?.clientX ?? touchStart.current) - touchStart.current;
+            touchStart.current = null;
+            if (Math.abs(delta) > 56) go(delta < 0 ? 1 : -1);
           }}
-          keyboard={{ enabled: true }}
-          onSlideChange={(swiper) => setActiveSlideIndex(swiper.activeIndex)}
-          className="h-full w-full rounded-md"
         >
-          {slides.map((slide) => (
-            <SwiperSlide key={slide.id ?? `legacy-${slide.order}`} className="h-full">
-              <div className="h-full w-full">
-                {renderSlide(
-                  slide,
-                  onPinCreate && slide.mediaType !== "video"
-                    ? (x, y, text, pinAuthor) =>
-                        onPinCreate(version.id, x, y, text, pinAuthor, slide.id)
-                    : undefined
-                )}
-              </div>
-            </SwiperSlide>
-          ))}
-        </Swiper>
-
-        {slides.length > 1 && (
-          <>
-            <button
-              type="button"
-              className={`slide-prev-${version.id} absolute left-2 top-1/2 -translate-y-1/2 z-10 flex h-8 w-8 items-center justify-center rounded-full border bg-background/90 shadow-sm hover:bg-accent`}
-              aria-label={tr("Slide anterior", "Previous slide")}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              className={`slide-next-${version.id} absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-8 w-8 items-center justify-center rounded-full border bg-background/90 shadow-sm hover:bg-accent`}
-              aria-label={tr("Próximo slide", "Next slide")}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </>
+          <div className="relative h-full w-full">
+            <SlideMediaPreview
+              key={currentSlide.id ?? `legacy-${currentSlide.order}`}
+              url={currentSlide.url}
+              mediaType={currentSlide.mediaType}
+              pins={currentSlide.pins}
+              canAnnotate={canAnnotate && currentSlide.mediaType !== "video"}
+              author={author}
+              onPinCreate={
+                onPinCreate
+                  ? (x, y, text, pinAuthor) => onPinCreate(version.id, x, y, text, pinAuthor, currentSlide.id)
+                  : undefined
+              }
+              onPinResolve={onPinResolve}
+              onPinDelete={onPinDelete}
+              annotateSignal={annotateSignal}
+              defaultAnnotate={defaultAnnotate}
+            />
+          </div>
+        </div>
+        {many && (
+          <button
+            type="button"
+            className={cn("a-icon-btn bordered round", s.soloNav)}
+            onClick={() => go(1)}
+            disabled={safeIndex === slides.length - 1}
+            aria-label={tr("Próximo slide", "Next slide")}
+            data-action="slide-next"
+          >
+            <ChevronRight size={18} />
+          </button>
         )}
       </div>
 
-      <p className="text-center text-xs text-muted-foreground mt-2 shrink-0">
-        {safeIndex + 1} {tr("de", "of")} {slides.length}
-        {currentSlide.mediaType === "video" ? tr(" · vídeo", " · video") : ""}
-        {attachmentType === "carousel" ? tr(" · carrossel", " · carousel") : ""}
-      </p>
-    </div>
+      {many && (
+        <div className={s.film} data-section="film">
+          {slides.map((slide, index) => (
+            <button
+              key={slide.id ?? `legacy-${slide.order}`}
+              type="button"
+              className={cn(s.filmItem, index === safeIndex && s.on)}
+              onClick={() => onSlideIndexChange(index)}
+              aria-label={tr(`Slide ${index + 1}`, `Slide ${index + 1}`)}
+              aria-current={index === safeIndex}
+            >
+              <SlideMediaThumb url={slide.url} mediaType={slide.mediaType} />
+              {slide.pins.some((pin) => !pin.resolved) && <i className={s.filmDot} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

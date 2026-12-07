@@ -3,18 +3,16 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Check, Link2Off, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Loader2 } from "lucide-react";
-import { useLocale } from "@/components/locale-provider";
-import { localizedText } from "@/lib/locale";
+import { useTr } from "@/components/v2/use-tr";
+import { AuthAlert, AuthField, AuthTitle, PasswordInput, PasswordMeter, SubmitButton } from "@/components/account/auth-ui";
+import s from "@/components/account/account.module.css";
 
 type TokenState = "checking" | "valid" | "invalid";
 
 function ResetPasswordForm() {
-  const locale = useLocale();
-  const tr = (pt: string, en: string) => localizedText(locale, pt, en);
+  const { tr } = useTr();
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
@@ -75,99 +73,79 @@ function ResetPasswordForm() {
   if (tokenState === "checking") {
     return (
       <div className="flex justify-center py-10">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--muted-ink)]" />
       </div>
     );
   }
 
   if (tokenState === "invalid") {
     return (
-      <div className="space-y-6">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight lg:hidden">Approove</h1>
-          <h2 className="text-2xl font-semibold tracking-tight">{tr("Link inválido ou expirado", "Invalid or expired link")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {tr("Este link de redefinição não é mais válido. Solicite um novo para continuar.", "This reset link is no longer valid. Request a new one to continue.")}
-          </p>
-        </div>
-        <Button asChild className="w-full h-11">
+      <>
+        <span className={`${s.okIcon} ${s.warn}`}>
+          <Link2Off size={22} aria-hidden="true" />
+        </span>
+        <AuthTitle
+          title={tr("Link inválido ou expirado", "Invalid or expired link")}
+          lede={tr("Este link de redefinição não é mais válido. Solicite um novo para continuar.", "This reset link is no longer valid. Request a new one to continue.")}
+        />
+        <Button asChild size="lg" className="w-full">
           <Link href="/forgot-password">{tr("Solicitar novo link", "Request a new link")}</Link>
         </Button>
-      </div>
+      </>
     );
   }
 
   if (done) {
     return (
-      <div className="space-y-6">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight lg:hidden">Approove</h1>
-          <h2 className="text-2xl font-semibold tracking-tight">{tr("Senha redefinida!", "Password reset!")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {tr("Redirecionando para o login...", "Redirecting to login...")}
-          </p>
-        </div>
-      </div>
+      <>
+        <span className={s.okIcon}>
+          <Check size={22} strokeWidth={2.6} aria-hidden="true" />
+        </span>
+        <AuthTitle title={tr("Senha redefinida!", "Password reset!")} lede={tr("Redirecionando para o login...", "Redirecting to login...")} />
+      </>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight lg:hidden">Approove</h1>
-        <h2 className="text-2xl font-semibold tracking-tight">{tr("Escolha uma nova senha", "Choose a new password")}</h2>
-        <p className="text-sm text-muted-foreground">
-          {tr("Sua nova senha deve ter pelo menos 8 caracteres.", "Your new password must be at least 8 characters.")}
-        </p>
-      </div>
+    <>
+      <AuthTitle
+        title={tr("Escolha uma nova senha", "Choose a new password")}
+        lede={tr("Sua nova senha deve ter pelo menos 8 caracteres.", "Your new password must be at least 8 characters.")}
+      />
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <div className="p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg">
-            {error}
-          </div>
-        )}
+      <form onSubmit={handleSubmit}>
+        {error && <AuthAlert>{error}</AuthAlert>}
 
-        <div className="space-y-2">
-          <Label htmlFor="password">{tr("Nova senha", "New password")}</Label>
-          <Input
+        <AuthField label={tr("Nova senha", "New password")} htmlFor="password">
+          <PasswordInput
             id="password"
-            type="password"
-            placeholder="••••••••"
+            autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             minLength={8}
             disabled={loading}
           />
-        </div>
+          <PasswordMeter value={password} />
+        </AuthField>
 
-        <div className="space-y-2">
-          <Label htmlFor="confirmPassword">{tr("Confirmar nova senha", "Confirm new password")}</Label>
-          <Input
+        <AuthField label={tr("Confirmar nova senha", "Confirm new password")} htmlFor="confirmPassword">
+          <PasswordInput
             id="confirmPassword"
-            type="password"
-            placeholder="••••••••"
+            autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required
             minLength={8}
             disabled={loading}
           />
-        </div>
+        </AuthField>
 
-        <Button type="submit" className="w-full h-11" disabled={loading}>
-          {loading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              {tr("Redefinindo...", "Resetting...")}
-            </>
-          ) : (
-            tr("Redefinir senha", "Reset password")
-          )}
-        </Button>
+        <SubmitButton loading={loading} loadingLabel={tr("Redefinindo...", "Resetting...")}>
+          {tr("Redefinir senha", "Reset password")}
+        </SubmitButton>
       </form>
-    </div>
+    </>
   );
 }
 

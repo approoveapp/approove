@@ -1,21 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
-import { Check } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { useLocale } from "@/components/locale-provider";
-import { localizedText } from "@/lib/locale";
-import { importFormatLabel, type ImportFormat } from "@/lib/import/proposal";
-import { assignPieces, dayKey, monthCells } from "@/lib/import/pieces";
+import { useMemo } from "react";
+import { Sparkles } from "lucide-react";
+import { useTr } from "@/components/v2/use-tr";
+import { assignPieces } from "@/lib/import/pieces";
 import type { ImportProgressPost } from "@/lib/import/partial";
-import { formatStyle, monthLabel, weekdayInitials } from "./format-style";
+import { PieceRow } from "./piece-row";
+import s from "./import.module.css";
 
 interface FoundPiece {
   id: string;
   date: string;
-  format: string;
   title: string;
-  channels: string[];
+  formats: string[];
+  slots: { channel: string; time: string | null }[];
 }
 
 function toPieces(posts: ImportProgressPost[]): FoundPiece[] {
@@ -23,152 +21,86 @@ function toPieces(posts: ImportProgressPost[]): FoundPiece[] {
   const pieces = new Map<string, FoundPiece>();
   posts.forEach((post, index) => {
     const piece = pieces.get(ids[index]);
-    if (piece) piece.channels.push(post.channel);
-    else pieces.set(ids[index], { id: ids[index], date: post.date, format: post.format, title: post.title, channels: [post.channel] });
+    if (piece) {
+      piece.slots.push({ channel: post.channel, time: post.time });
+      if (!piece.formats.includes(post.format)) piece.formats.push(post.format);
+    } else {
+      pieces.set(ids[index], { id: ids[index], date: post.date, title: post.title, formats: [post.format], slots: [{ channel: post.channel, time: post.time }] });
+    }
   });
   return [...pieces.values()];
 }
 
-/** While the AI reads: the calendar fills in with each post as soon as it is identified. */
+/** Line widths of the page being "read"; the highlighted block is what the AI just found. */
+const SHEET: Array<{ head: number; lines: number[]; hit?: boolean }> = [
+  { head: 55, lines: [92, 78, 85, 60] },
+  { head: 42, lines: [88, 70, 94], hit: true },
+  { head: 48, lines: [90, 64, 82, 76, 58] },
+  { head: 38, lines: [86, 72] },
+];
+
+const SHOWN = 5;
+
+/** While the AI reads: the page being scanned and each post as soon as it is identified. */
 export function ImportProgress({ posts, fileNames }: { posts: ImportProgressPost[]; fileNames: string[] }) {
-  const locale = useLocale();
-  const tr = (pt: string, en: string) => localizedText(locale, pt, en);
+  const { tr, locale } = useTr();
   const pieces = useMemo(() => toPieces(posts), [posts]);
-  const months = useMemo(() => [...new Set(pieces.map((piece) => piece.date.slice(0, 7)))].sort(), [pieces]);
-  const latest = pieces.slice(-3).reverse();
-  const latestMonth = pieces.at(-1)?.date.slice(0, 7);
-  const monthRefs = useRef(new Map<string, HTMLElement>());
-
-  // Follow the reading: bring the month that just received a post into view.
-  useEffect(() => {
-    if (!latestMonth) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    monthRefs.current.get(latestMonth)?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
-  }, [latestMonth, pieces.length]);
-
-  const byDay = new Map<string, FoundPiece[]>();
-  for (const piece of pieces) byDay.set(piece.date, [...(byDay.get(piece.date) ?? []), piece]);
-
-  const label = (format: string) => importFormatLabel(format as ImportFormat, locale);
-  // No month known yet: an empty grid of the current month keeps the layout from jumping.
-  const shownMonths = months.length ? months : [new Date().toISOString().slice(0, 7)];
+  const latest = pieces.slice(-SHOWN);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-wrap items-start gap-10 px-6 py-10 sm:px-10">
-      <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-6 lg:sticky lg:top-10 lg:max-w-sm">
-        <div className="space-y-1.5">
-          <h1 className="text-balance font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-            {tr("Montando o calendário", "Building the calendar")}
-          </h1>
-          <p className="text-muted-foreground">{tr("Leva cerca de um minuto.", "It takes about a minute.")}</p>
-        </div>
-
-        <ol className="space-y-1">
-          <li className="flex min-h-11 items-center gap-3">
-            <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
-              <Check className="h-3.5 w-3.5" strokeWidth={3} />
-            </span>
-            <span className="min-w-0 break-words">
-              {fileNames.length === 1
-                ? tr("Arquivo recebido", "File received")
-                : tr(`${fileNames.length} arquivos recebidos`, `${fileNames.length} files received`)}
-            </span>
-          </li>
-          <li className="flex min-h-11 items-center gap-3">
-            <span aria-hidden="true" className="h-6 w-6 shrink-0 animate-spin rounded-full border-[3px] border-brand/25 border-t-brand motion-reduce:animate-none" />
-            <span className="font-semibold">{tr("Lendo datas, canais e formatos", "Reading dates, channels and formats")}</span>
-          </li>
-          <li className="flex min-h-11 items-center gap-3 text-muted-foreground">
-            <span aria-hidden="true" className="h-6 w-6 shrink-0 rounded-full border-[1.5px] border-muted-foreground/60" />
-            <span>{tr("Preparando a conferência", "Preparing the review")}</span>
-          </li>
-        </ol>
-
-        <div className="rounded-2xl border bg-card p-4" aria-live="polite">
-          {posts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {tr("Lendo o arquivo inteiro.", "Reading the whole file.")}
-            </p>
-          ) : (
-            <>
-              <p className="font-display text-4xl font-semibold tabular-nums leading-none">{posts.length}</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {posts.length === 1
-                  ? tr("publicação encontrada até agora", "post found so far")
-                  : tr("publicações encontradas até agora", "posts found so far")}
-              </p>
-            </>
-          )}
-          {latest.length > 0 && (
-            <ul className="mt-3 space-y-1.5 border-t pt-3 text-sm">
-              {latest.map((piece) => (
-                <li key={piece.id} className="flex items-baseline gap-2 animate-in fade-in slide-in-from-bottom-1 duration-500 motion-reduce:animate-none">
-                  <span className="shrink-0 tabular-nums text-muted-foreground">
-                    {piece.date.slice(8, 10)}/{piece.date.slice(5, 7)}
-                  </span>
-                  <span className="min-w-0 truncate" title={piece.title}>{piece.title}</span>
-                </li>
+    <div className={s.read}>
+      <div className={s.readL} aria-hidden="true">
+        <div className={s.sheet}>
+          {SHEET.map((block, index) => (
+            <div key={index} className="contents">
+              <div className={s.hd} style={{ width: `${block.head}%`, marginTop: index ? 14 : 0 }} />
+              {block.lines.map((width, line) => (
+                <div
+                  key={line}
+                  className={s.ln}
+                  style={{ width: `${width}%`, ...(block.hit && { background: "linear-gradient(90deg, var(--purple-soft), var(--blue-soft))" }) }}
+                />
               ))}
-            </ul>
-          )}
+            </div>
+          ))}
+          <div className={s.scan} />
         </div>
-
-        <p className="text-sm text-muted-foreground">
-          {tr("Pode fechar esta tela e voltar depois.", "You can close this screen and come back later.")}
-        </p>
       </div>
 
-      <div className="flex min-w-0 flex-[2_1_480px] flex-col gap-5">
-        {shownMonths.map((month) => (
-          <section
-            key={month}
-            ref={(node) => {
-              if (node) monthRefs.current.set(month, node);
-              else monthRefs.current.delete(month);
-            }}
-            aria-label={monthLabel(month, locale, true)}
-            className="scroll-mt-6 rounded-3xl border bg-card p-5 animate-in fade-in slide-in-from-bottom-2 duration-500 motion-reduce:animate-none"
-          >
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h2 className="font-display text-xl font-semibold">{monthLabel(month, locale, true)}</h2>
-              <span className="text-sm tabular-nums text-muted-foreground">
-                {(() => {
-                  const count = pieces.filter((piece) => piece.date.startsWith(month)).length;
-                  return count === 1 ? tr("1 peça", "1 piece") : tr(`${count} peças`, `${count} pieces`);
-                })()}
-              </span>
-            </div>
-            <div className="overflow-x-auto">
-              <div className="grid min-w-[560px] grid-cols-7 gap-1.5">
-                {weekdayInitials(locale).map((day) => (
-                  <div key={day} className="px-1 pb-0.5 text-xs font-semibold text-muted-foreground">{day}</div>
-                ))}
-                {monthCells(month).map((day, index) => {
-                  if (!day) return <div key={`blank-${index}`} />;
-                  const found = byDay.get(dayKey(month, day)) ?? [];
-                  return (
-                    <div key={day} className={cn("flex min-h-[76px] flex-col gap-1 rounded-xl p-1.5", found.length ? "bg-muted" : "bg-muted/50")}>
-                      <span className={cn("text-xs font-semibold tabular-nums", found.length ? "text-foreground" : "text-muted-foreground")}>{day}</span>
-                      {found.slice(0, 2).map((piece) => (
-                        <span
-                          key={piece.id}
-                          title={`${piece.title} · ${piece.channels.join(" + ")}`}
-                          className={cn(
-                            "block truncate rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-tight animate-in fade-in zoom-in-75 duration-500 motion-reduce:animate-none",
-                            formatStyle(piece.format).chip
-                          )}
-                        >
-                          {label(piece.format)}
-                        </span>
-                      ))}
-                      {found.length > 2 && <span className="text-[11px] font-semibold text-muted-foreground">+{found.length - 2}</span>}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        ))}
+      <div className={s.readR}>
+        <div className={s.readHead}>
+          <span className={`${s.spark} ${s.sm}`}>
+            <Sparkles size={18} aria-hidden="true" />
+          </span>
+          <div className="a-eyebrow">
+            {fileNames.length === 1 ? tr("Lendo 1 arquivo", "Reading 1 file") : tr(`Lendo ${fileNames.length} arquivos`, `Reading ${fileNames.length} files`)}
+          </div>
+        </div>
+        <h1 className={s.hxl} aria-live="polite">
+          {posts.length === 0
+            ? tr("Montando o calendário", "Building the calendar")
+            : posts.length === 1
+              ? tr("1 publicação até agora", "1 post so far")
+              : tr(`${posts.length} publicações até agora`, `${posts.length} posts so far`)}
+        </h1>
+        <div className={s.aibar}>
+          <i />
+        </div>
+
+        {latest.length > 0 && (
+          <ul className={s.found}>
+            {latest.map((piece) => (
+              <li key={piece.id}>
+                <PieceRow date={piece.date} title={piece.title} formats={piece.formats} slots={piece.slots} locale={locale} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className={s.sk} style={{ opacity: 0.9, marginTop: latest.length ? 0 : 8 }} aria-hidden="true" />
+        <div className={s.sk} style={{ opacity: 0.5 }} aria-hidden="true" />
+        {latest.length === 0 && <div className={s.sk} style={{ opacity: 0.25 }} aria-hidden="true" />}
+
+        <p className={s.note}>{tr("Pode fechar: a leitura continua.", "You can close this: the reading continues.")}</p>
       </div>
     </div>
   );

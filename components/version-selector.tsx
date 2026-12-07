@@ -1,7 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Check, ChevronDown, History, Upload } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,8 +10,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { AttachmentVersion } from "./post-slide";
-import { useLocale } from "@/components/locale-provider";
-import { localizedText } from "@/lib/locale";
+import { useTr } from "@/components/v2/use-tr";
+import { dayMonth } from "@/lib/format-dates";
 
 interface VersionSelectorProps {
   versions: AttachmentVersion[];
@@ -21,56 +20,45 @@ interface VersionSelectorProps {
   onAddVersion?: () => void;
 }
 
-export function VersionSelector({
-  versions,
-  currentIndex,
-  onSelect,
-  onAddVersion,
-}: VersionSelectorProps) {
-  const locale = useLocale();
-  const tr = (pt: string, en: string) => localizedText(locale, pt, en);
+export function VersionSelector({ versions, currentIndex, onSelect, onAddVersion }: VersionSelectorProps) {
+  const { tr, locale } = useTr();
 
   if (versions.length === 0) return null;
   if (versions.length === 1 && !onAddVersion) return null;
 
   const currentVersion = versions[currentIndex];
+  const latest = versions.length - 1;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-8 gap-1.5 bg-background/90 backdrop-blur-sm shadow-sm text-xs font-medium"
-        >
+        <button type="button" className="a-filter" data-action="version-menu">
+          <History size={14} />
           {tr("Versão", "Version")} {currentVersion?.version ?? currentIndex + 1}
-          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-        </Button>
+          <ChevronDown size={13} />
+        </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-          {tr("Versões da arte", "Creative versions")}
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {versions.map((v, i) => (
-          <DropdownMenuItem
-            key={v.id}
-            onClick={() => onSelect(i)}
-            className="flex cursor-pointer items-center justify-between"
-          >
-            <span>{tr("Versão", "Version")} {v.version}</span>
-            {i === currentIndex && <Check className="h-4 w-4 text-primary" />}
-          </DropdownMenuItem>
-        ))}
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel>{tr("Versões da arte", "Creative versions")}</DropdownMenuLabel>
+        {versions
+          .map((version, index) => ({ version, index }))
+          .reverse()
+          .map(({ version, index }) => (
+            <DropdownMenuItem key={version.id} onClick={() => onSelect(index)} className="cursor-pointer">
+              <span className="whitespace-nowrap">
+                {tr("Versão", "Version")} {version.version}
+              </span>
+              <span className="whitespace-nowrap text-[12px] text-[var(--muted-ink)]">
+                {index === latest ? tr("atual", "current") : dayMonth(version.createdAt, locale)}
+              </span>
+              {index === currentIndex && <Check className="ml-auto h-4 w-4" />}
+            </DropdownMenuItem>
+          ))}
         {onAddVersion && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={onAddVersion}
-              className="cursor-pointer text-primary focus:text-primary"
-            >
-              <Plus className="h-4 w-4" />
+            <DropdownMenuItem onClick={onAddVersion} className="cursor-pointer" data-action="add-version">
+              <Upload className="h-4 w-4" />
               {tr("Nova versão", "New version")}
             </DropdownMenuItem>
           </>

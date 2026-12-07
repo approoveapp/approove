@@ -199,6 +199,7 @@
 .a-btn-ai.solid svg { color: #fff; }
 .a-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; color: var(--muted-ink); flex: none; position: relative; cursor: pointer; }
 .a-icon-btn:hover { background: var(--hover); color: var(--ink); }
+.a-icon-btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
 .a-icon-btn.sm { width: 24px; height: 24px; border-radius: 7px; }
 .a-icon-btn.lg { width: 36px; height: 36px; }
 .a-icon-btn.bordered { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sh-1); color: var(--ink-2); }
@@ -451,20 +452,6 @@ a.a-crumb:hover { color: var(--ink); }
 
 @tailwind utilities;
 
-
-/* Hide default Swiper navigation buttons */
-.swiper-button-next,
-.swiper-button-prev {
-  display: none !important;
-}
-
-/* Custom navigation button states */
-.swiper-button-prev-custom.swiper-button-disabled,
-.swiper-button-next-custom.swiper-button-disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-  pointer-events: none;
-}
 
 /* ─── Landing page ─── */
 

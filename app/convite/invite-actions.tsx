@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Check, CircleAlert, Loader2, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ClientAvatar } from "@/components/v2/avatars";
+import s from "@/components/account/account.module.css";
 
 interface PendingInvite {
   id: string;
@@ -46,28 +48,30 @@ export function InviteActions({
   };
 
   return (
-    <div className="space-y-3">
-      {error && <p className="text-sm text-destructive">{error}</p>}
+    <div className="flex flex-col gap-2.5">
+      {error && (
+        <div role="alert" className="a-banner items-center">
+          <CircleAlert size={16} className="shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
       {invites.map((invite) => (
-        <div key={invite.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
-          <div>
-            <p className="font-medium">{invite.organizationName}</p>
-            <p className="text-xs text-muted-foreground">
+        <div key={invite.id} className={s.invite}>
+          <ClientAvatar name={invite.organizationName} seed={invite.id} size={36} />
+          <div className="a-grow min-w-0">
+            <p className="a-t1 a-trunc">{invite.organizationName}</p>
+            <p className="a-t2">
+              {invite.role === "admin" ? <ShieldCheck size={13} aria-hidden="true" /> : <UserRound size={13} aria-hidden="true" />}
               {invite.role === "admin" ? labels.admin : labels.member}
             </p>
           </div>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy !== null}
-              onClick={() => answer(invite.id, "decline")}
-            >
-              {busy === `${invite.id}:decline` && <Loader2 className="h-3 w-3 mr-1 animate-spin" />}
+          <div className={s.inviteActions}>
+            <Button variant="ghost" disabled={busy !== null} onClick={() => answer(invite.id, "decline")}>
+              {busy === `${invite.id}:decline` && <Loader2 className="animate-spin" />}
               {labels.decline}
             </Button>
-            <Button size="sm" disabled={busy !== null} onClick={() => answer(invite.id, "accept")}>
-              {busy === `${invite.id}:accept` && <Loader2 className="h-3 w-3 mr-1 animate-spin" />}
+            <Button disabled={busy !== null} onClick={() => answer(invite.id, "accept")}>
+              {busy === `${invite.id}:accept` ? <Loader2 className="animate-spin" /> : <Check />}
               {labels.accept}
             </Button>
           </div>

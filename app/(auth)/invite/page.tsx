@@ -5,17 +5,15 @@ import { useState, useRef, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { safeCallbackUrl } from "@/lib/safe-redirect";
+import { ArrowLeft, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Loader2, Mail, ArrowLeft } from "lucide-react";
-import { useLocale } from "@/components/locale-provider";
-import { localizedText } from "@/lib/locale";
+import { useTr } from "@/components/v2/use-tr";
+import { AuthAlert, AuthField, AuthTitle } from "@/components/account/auth-ui";
+import s from "@/components/account/account.module.css";
 
 function InviteForm() {
   const router = useRouter();
-  const locale = useLocale();
-  const tr = (pt: string, en: string) => localizedText(locale, pt, en);
+  const { tr } = useTr();
   const searchParams = useSearchParams();
   const emailParam = searchParams.get("email") || "";
   const callbackUrl = safeCallbackUrl(searchParams.get("callbackUrl"));
@@ -139,99 +137,68 @@ function InviteForm() {
   }, [fullCode]);
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight lg:hidden">
-          Approove
-        </h1>
-        <h2 className="text-2xl font-semibold tracking-tight">
-          {step === "send"
-            ? tr("Acessar sua conta", "Sign in to your account")
-            : tr("Digite o código", "Enter the code")}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {step === "send"
-            ? tr(
-                "Enviaremos um código de acesso para o seu e-mail",
-                "We'll send an access code to your email"
-              )
-            : tr(
-                `Enviamos um código de 6 dígitos para ${email}`,
-                `We sent a 6-digit code to ${email}`
-              )}
-        </p>
-      </div>
+    <>
+      <AuthTitle
+        title={step === "send" ? tr("Acessar sua conta", "Sign in to your account") : tr("Digite o código", "Enter the code")}
+        lede={
+          step === "send" ? (
+            tr("Enviaremos um código de acesso para o seu e-mail", "We'll send an access code to your email")
+          ) : (
+            <>
+              {tr("Enviamos um código de 6 dígitos para", "We sent a 6-digit code to")} <b>{email}</b>
+            </>
+          )
+        }
+      />
 
       {step === "send" ? (
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="invite-email">Email</Label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                id="invite-email"
-                type="email"
-                value={email}
-                readOnly
-                className="pl-10 bg-muted/50"
-              />
+        <>
+          <AuthField label="Email" htmlFor="invite-email">
+            <div className="a-input lg" data-readonly="true">
+              <Mail size={16} className="shrink-0 text-[var(--muted-ink)]" aria-hidden="true" />
+              <input id="invite-email" type="email" value={email} readOnly />
             </div>
-          </div>
+          </AuthField>
 
-          {error && (
-            <div className="p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg">
-              {error}
-            </div>
-          )}
+          {error && <AuthAlert>{error}</AuthAlert>}
 
-          <Button
-            onClick={handleSendCode}
-            className="w-full h-11"
-            disabled={loading || !email}
-          >
+          <Button onClick={handleSendCode} size="lg" className="w-full" disabled={loading || !email}>
             {loading ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="animate-spin" />
                 {tr("Enviando...", "Sending...")}
               </>
             ) : (
               tr("Enviar código de acesso", "Send access code")
             )}
           </Button>
-        </div>
+        </>
       ) : (
-        <div className="space-y-4">
-          <div className="flex justify-center gap-2">
+        <>
+          <div className={s.code}>
             {code.map((digit, i) => (
-              <Input
+              <input
                 key={i}
                 ref={(el) => { inputRefs.current[i] = el; }}
                 type="text"
                 inputMode="numeric"
+                autoComplete={i === 0 ? "one-time-code" : "off"}
+                aria-label={tr(`Dígito ${i + 1} de 6`, `Digit ${i + 1} of 6`)}
                 maxLength={6}
                 value={digit}
                 onChange={(e) => handleCodeChange(i, e.target.value)}
                 onKeyDown={(e) => handleCodeKeyDown(i, e)}
-                className="w-12 h-14 text-center text-xl font-bold"
                 disabled={loading}
               />
             ))}
           </div>
 
-          {error && (
-            <div className="p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg">
-              {error}
-            </div>
-          )}
+          {error && <AuthAlert>{error}</AuthAlert>}
 
-          <Button
-            onClick={handleVerifyCode}
-            className="w-full h-11"
-            disabled={loading || fullCode.length !== 6}
-          >
+          <Button onClick={handleVerifyCode} size="lg" className="w-full" disabled={loading || fullCode.length !== 6}>
             {loading ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="animate-spin" />
                 {tr("Verificando...", "Verifying...")}
               </>
             ) : (
@@ -239,7 +206,7 @@ function InviteForm() {
             )}
           </Button>
 
-          <div className="flex items-center justify-between">
+          <div className={s.between}>
             <button
               type="button"
               onClick={() => {
@@ -247,26 +214,19 @@ function InviteForm() {
                 setCode(["", "", "", "", "", ""]);
                 setError("");
               }}
-              className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+              className={s.back}
             >
-              <ArrowLeft className="mr-1 h-3 w-3" />
+              <ArrowLeft size={14} aria-hidden="true" />
               {tr("Voltar", "Back")}
             </button>
 
-            <button
-              type="button"
-              onClick={handleSendCode}
-              disabled={countdown > 0 || loading}
-              className="text-sm text-primary hover:underline disabled:text-muted-foreground disabled:no-underline"
-            >
-              {countdown > 0
-                ? tr(`Reenviar em ${countdown}s`, `Resend in ${countdown}s`)
-                : tr("Reenviar código", "Resend code")}
+            <button type="button" onClick={handleSendCode} disabled={countdown > 0 || loading} className={s.textBtn}>
+              {countdown > 0 ? tr(`Reenviar em ${countdown}s`, `Resend in ${countdown}s`) : tr("Reenviar código", "Resend code")}
             </button>
           </div>
-        </div>
+        </>
       )}
-    </div>
+    </>
   );
 }
 

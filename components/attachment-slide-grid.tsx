@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ChevronLeft, ChevronRight, Film, Loader2, MessageCircle, Plus, Trash2, X,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Film, ImagePlus, Loader2, MapPin, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/components/locale-provider";
 import { localizedText } from "@/lib/locale";
@@ -11,11 +9,13 @@ import { MediaSourceInput } from "./media-source-input";
 import { SlideMediaThumb } from "./slide-media-preview";
 import type { ResolvedSlide } from "@/lib/attachment-slides";
 import type { AttachmentVersion } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import s from "@/components/workspace/workspace.module.css";
 
 const TILE_ASPECT: Record<"square" | "story" | "auto", string> = {
-  square: "aspect-square",
-  story: "aspect-[9/16]",
-  auto: "aspect-[4/5]",
+  square: s.ratioSquare,
+  story: s.ratioStory,
+  auto: s.ratioAuto,
 };
 
 interface AttachmentSlideGridProps {
@@ -106,85 +106,75 @@ export function AttachmentSlideGrid({
   };
 
   return (
-    <div className="absolute inset-0 overflow-y-auto overscroll-contain px-4 pb-4 pt-1" data-section="slide-grid">
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
+    <div className={s.gridScroll} data-section="slide-grid">
+      <div className={s.slides}>
         {slides.map((slide, index) => {
           const openPins = slide.pins.filter((pin) => !pin.resolved).length;
           const isVideo = slide.mediaType === "video";
 
           return (
-            <div
-              key={slide.id ?? `legacy-${slide.order}`}
-              className={`group relative ${tileAspect} rounded-md border bg-background overflow-hidden shadow-sm`}
-            >
+            <div key={slide.id ?? `legacy-${slide.order}`} className={s.slide} data-slide={index + 1}>
               <button
                 type="button"
                 onClick={() => onOpenSlide(index)}
-                className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset rounded-md"
+                className={cn(s.slideOpen, tileAspect)}
                 aria-label={tr(`Abrir slide ${index + 1}`, `Open slide ${index + 1}`)}
               >
                 <SlideMediaThumb url={slide.url} mediaType={slide.mediaType} />
               </button>
 
-              <span className="pointer-events-none absolute top-1.5 left-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-background/90 border px-1.5 text-[10px] font-semibold shadow-sm">
-                {index + 1}
-              </span>
+              {slides.length > 1 && <span className={s.slideNo}>{index + 1}</span>}
 
-              <div className="pointer-events-none absolute top-1.5 right-1.5 flex items-center gap-1">
+              <div className={s.slideBadges}>
                 {isVideo && (
-                  <span className="flex items-center rounded-full bg-background/90 border p-1 shadow-sm">
-                    <Film className="h-3 w-3" />
+                  <span className={s.vidBadge}>
+                    <Film size={12} />
                   </span>
                 )}
                 {openPins > 0 && (
-                  <span className="flex items-center gap-0.5 rounded-full bg-orange-500 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
-                    <MessageCircle className="h-3 w-3" />
+                  <span className={s.pinc}>
+                    <MapPin size={11} strokeWidth={2.4} />
                     {openPins}
                   </span>
                 )}
               </div>
 
-              {canManage && (
-                <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1 rounded-md border bg-background/95 px-1 py-0.5 shadow-sm opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+              {canManage && slides.length > 1 && (
+                <div className={s.slideTools}>
                   {busy === slide.id ? (
-                    <Loader2 className="mx-auto my-1 h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                    <Loader2 className="a-spin mx-auto my-1 h-3.5 w-3.5 text-[var(--muted-ink)]" />
                   ) : (
                     <>
-                      <div className="flex items-center">
-                        <Button
+                      <span className="flex items-center">
+                        <button
                           type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="h-6 w-6"
+                          className="a-icon-btn sm"
                           disabled={index === 0 || busy !== null}
                           onClick={() => moveSlide(index, -1)}
                           aria-label={tr("Mover para a esquerda", "Move left")}
                         >
-                          <ChevronLeft className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
+                          <ChevronLeft size={14} />
+                        </button>
+                        <button
                           type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="h-6 w-6"
+                          className="a-icon-btn sm"
                           disabled={index === slides.length - 1 || busy !== null}
                           onClick={() => moveSlide(index, 1)}
                           aria-label={tr("Mover para a direita", "Move right")}
                         >
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                      <Button
+                          <ChevronRight size={14} />
+                        </button>
+                      </span>
+                      <button
                         type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="h-6 w-6 text-destructive"
+                        className="a-icon-btn sm"
+                        style={{ color: "var(--coral-ink)" }}
                         disabled={slides.length <= minSlides || busy !== null}
                         onClick={() => deleteSlide(slide.id as string)}
                         aria-label={tr("Remover slide", "Remove slide")}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                        <Trash2 size={14} />
+                      </button>
                     </>
                   )}
                 </div>
@@ -194,33 +184,27 @@ export function AttachmentSlideGrid({
         })}
 
         {canManage && !showAdd && (
-          <button
-            type="button"
-            onClick={() => setShowAdd(true)}
-            className={`${tileAspect} flex flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-muted-foreground/30 text-muted-foreground transition-colors hover:border-primary hover:bg-primary/5 hover:text-foreground`}
-          >
-            <Plus className="h-6 w-6" />
-            <span className="text-xs font-medium">{tr("Adicionar imagem", "Add image")}</span>
+          <button type="button" onClick={() => setShowAdd(true)} className={cn(s.slideAdd, tileAspect)} data-action="add-slide">
+            <ImagePlus size={22} />
+            {tr("Adicionar", "Add")}
           </button>
         )}
 
         {canManage && showAdd && (
-          <div className="col-span-full rounded-md border bg-background p-3 space-y-2 shadow-sm">
+          <div className={s.addPanel}>
             <div className="flex items-center justify-between">
-              <p className="text-xs font-medium">{tr("Novo slide", "New slide")}</p>
-              <Button
+              <b className="text-[13px] font-bold">{tr("Novo slide", "New slide")}</b>
+              <button
                 type="button"
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
+                className="a-icon-btn sm"
                 onClick={() => {
                   setShowAdd(false);
                   setNewUrl("");
                 }}
                 aria-label={tr("Cancelar", "Cancel")}
               >
-                <X className="h-4 w-4" />
-              </Button>
+                <X size={14} />
+              </button>
             </div>
             <MediaSourceInput
               value={newUrl}
@@ -231,18 +215,8 @@ export function AttachmentSlideGrid({
               compact
               allowVideo
             />
-            <Button
-              type="button"
-              size="sm"
-              className="w-full"
-              disabled={!newUrl.trim() || busy === "add"}
-              onClick={addSlide}
-            >
-              {busy === "add" ? (
-                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4 mr-1" />
-              )}
+            <Button type="button" size="sm" disabled={!newUrl.trim() || busy === "add"} onClick={addSlide}>
+              {busy === "add" ? <Loader2 className="a-spin" /> : <Plus />}
               {tr("Adicionar slide", "Add slide")}
             </Button>
           </div>
