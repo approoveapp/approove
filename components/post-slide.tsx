@@ -422,8 +422,9 @@ export function PostSlide({
             </Card>
           </div>
 
-          <div className="flex-1 min-h-[200px] flex flex-col" data-section="copy-section">
-            <Card className="h-full flex flex-col overflow-hidden">
+          {/* Alturas naturais: quem rola é a coluna, não cada card. */}
+          <div className="shrink-0" data-section="copy-section">
+            <Card>
               <CardHeader className="shrink-0 flex flex-row items-center justify-between space-y-0 pb-3">
                 <CardTitle className="text-sm font-medium">{tr("Copy", "Caption")}</CardTitle>
                 <Button
@@ -436,13 +437,17 @@ export function PostSlide({
                   {copying ? tr("Copiado!", "Copied!") : tr("Copiar", "Copy")}
                 </Button>
               </CardHeader>
-              <CardContent className="flex-1 min-h-0 overflow-y-auto">
-                <p className="text-sm whitespace-pre-wrap">{post.copyText}</p>
+              <CardContent>
+                {post.copyText.trim() ? (
+                  <p className="text-sm whitespace-pre-wrap">{post.copyText}</p>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{tr("Ainda sem copy", "No caption yet")}</p>
+                )}
               </CardContent>
             </Card>
           </div>
 
-          <div className="flex-1 min-h-[220px] overflow-hidden" data-section="comments-section">
+          <div className="shrink-0" data-section="comments-section">
             <CommentThread
               comments={post.comments}
               onAddComment={(text) => onCommentAdd(post.id, text)}
@@ -450,7 +455,9 @@ export function PostSlide({
             />
           </div>
 
-          <ApprovalActivity events={post.activity ?? []} legacyApproval={post.legacyApproval} />
+          <div className="shrink-0" data-section="activity-section">
+            <ApprovalActivity events={post.activity ?? []} legacyApproval={post.legacyApproval} />
+          </div>
         </div>
       </div>
     </div>
