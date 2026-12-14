@@ -305,6 +305,26 @@ async function suite(db: Client) {
     expectEqual(approve.status, 400, "aprovar sem copy");
     expectEqual(approve.json.code, "APPROVAL_NEEDS_COPY", "código do erro");
   });
+  await check("cliente vê post sem arte, mas não aprova", async () => {
+    const token = "demo-token-123";
+    const noArt = await one(
+      db,
+      `SELECT p.id FROM PostItem p WHERE p.calendarVersionId = ? AND p.id NOT IN (?, ?) AND NOT EXISTS (SELECT 1 FROM PostAttachment a WHERE a.postItemId = p.id) LIMIT 1`,
+      [demoVersion, demoPost, noCopyPost]
+    );
+    const noArtPost = noArt
+      ? String(noArt.id)
+      : String((await one(db, `SELECT p.id FROM PostItem p WHERE p.calendarVersionId = ? AND p.id NOT IN (?, ?) LIMIT 1`, [demoVersion, demoPost, noCopyPost]))!.id);
+    await db.execute({ sql: `DELETE FROM PostAttachment WHERE postItemId = ?`, args: [noArtPost] });
+    await db.execute({ sql: `UPDATE PostItem SET copyText = 'Legenda pronta', status = 'pending' WHERE id = ?`, args: [noArtPost] });
+    const list = await http(new Jar(), "GET", `/api/calendar/demo-client/v1/posts?t=${token}`);
+    expectTrue((list.json.posts as Array<{ id: string }>).some((post) => post.id === noArtPost), "post sem arte aparece");
+    const approve = await http(new Jar(), "PATCH", `/api/posts/${noArtPost}/status`, { status: "approved", token });
+    expectEqual(approve.status, 400, "aprovar sem arte");
+    expectEqual(approve.json.code, "APPROVAL_NEEDS_ART", "código do erro");
+    const row = await one(db, `SELECT status FROM PostItem WHERE id = ?`, [noArtPost]);
+    expectEqual(String(row!.status), "pending", "status não muda");
+  });
 
   console.log("\n#1 Código de login (força bruta)");
   await check("5 códigos errados apagam o código; o certo depois não entra", async () => {

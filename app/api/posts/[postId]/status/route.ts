@@ -4,7 +4,7 @@ import { getRequestLocale } from "@/lib/request-locale";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { authorizeShareOrSession } from "@/lib/share-access";
-import { hasCopyForApproval } from "@/lib/approval-rules";
+import { approvalBlocker } from "@/lib/approval-rules";
 import { apiErrorResponse } from "@/lib/api-error";
 import { clientIp, enforceRateLimit } from "@/lib/rate-limit";
 import {
@@ -34,6 +34,14 @@ export async function PATCH(
       where: { id: postId },
       include: {
         calendarVersion: true,
+        attachments: {
+          select: {
+            versions: {
+              orderBy: { version: "asc" },
+              select: { url: true, slides: { select: { url: true } } },
+            },
+          },
+        },
       },
     });
 
@@ -87,8 +95,9 @@ export async function PATCH(
       );
     }
 
-    // Post sem copy pode ser visto e comentado, mas não aprovado (nem pela agência).
-    if (status === "approved" && !hasCopyForApproval(post.copyText)) {
+    // Post sem copy ou sem arte pode ser visto e comentado, mas não aprovado (nem pela agência).
+    const blocker = status === "approved" ? approvalBlocker(post) : null;
+    if (blocker === "copy") {
       return NextResponse.json(
         {
           error: localizedText(
@@ -97,6 +106,19 @@ export async function PATCH(
             "This post doesn't have copy to approve yet."
           ),
           code: "APPROVAL_NEEDS_COPY",
+        },
+        { status: 400 }
+      );
+    }
+    if (blocker === "art") {
+      return NextResponse.json(
+        {
+          error: localizedText(
+            locale,
+            "Esta publicação ainda não tem arte para aprovar.",
+            "This post doesn't have art to approve yet."
+          ),
+          code: "APPROVAL_NEEDS_ART",
         },
         { status: 400 }
       );

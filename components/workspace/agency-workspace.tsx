@@ -21,7 +21,7 @@ import { ClientAvatar, UserAvatar } from "@/components/v2/avatars";
 import { ChannelGlyph } from "@/components/v2/channel";
 import { StatusChip, postState } from "@/components/v2/status";
 import { useTr } from "@/components/v2/use-tr";
-import { hasCopyForApproval } from "@/lib/approval-rules";
+import { isReadyForApproval } from "@/lib/approval-rules";
 import { dateKey, shortDate, shortDateTime, timeAgo } from "@/lib/format-dates";
 import { nextProductionStage } from "@/lib/post-state";
 import { clientHref } from "@/lib/routes";
@@ -287,7 +287,7 @@ export function AgencyWorkspace({ data, clientSlug, versionId, post, onOpenPost,
                 {tr("Reenviar ao cliente", "Send back to the client")}
               </DropdownMenuItem>
             )}
-            {post.status !== "approved" && hasCopyForApproval(post.copyText) && (
+            {post.status !== "approved" && isReadyForApproval(post) && (
               <DropdownMenuItem className="cursor-pointer" onSelect={() => decide("approved")} data-status="approved">
                 <Check size={15} />
                 {tr("Marcar como aprovada", "Mark as approved")}

@@ -18,7 +18,7 @@ import { useTr } from "@/components/v2/use-tr";
 import { ArtCanvas, type ArtCanvasHandle } from "@/components/workspace/art-canvas";
 import type { CalendarData } from "@/components/workspace/use-calendar-data";
 import w from "@/components/workspace/workspace.module.css";
-import { hasCopyForApproval } from "@/lib/approval-rules";
+import { approvalBlocker, isReadyForApproval } from "@/lib/approval-rules";
 import { resolveVersionSlides } from "@/lib/attachment-slides";
 import { shortDate, shortDateTime } from "@/lib/format-dates";
 import { cn } from "@/lib/utils";
@@ -67,7 +67,11 @@ export function ClientReview({ data, clientSlug, post, view, preview, exitHref, 
   const [month, setMonth] = useState<string | null>(null);
 
   const posts = data.posts;
-  const pending = useMemo(() => posts.filter((item) => item.status === "pending"), [posts]);
+  // Só entra na fila o que o cliente pode decidir: pendente, com copy e arte.
+  // O resto fica no calendário como "em produção" e não conta como pendência.
+  const pending = useMemo(() => posts.filter((item) => item.status === "pending" && isReadyForApproval(item)), [posts]);
+  const inProduction = useMemo(() => posts.filter((item) => item.status === "pending" && !isReadyForApproval(item)), [posts]);
+  const tracked = useMemo(() => posts.filter((item) => item.status !== "pending" || isReadyForApproval(item)), [posts]);
   const reviewed = useMemo(
     () => posts.filter((item) => item.status !== "pending").sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt)),
     [posts]
@@ -110,8 +114,8 @@ export function ClientReview({ data, clientSlug, post, view, preview, exitHref, 
         </div>
       </div>
       <div className={s.prog} data-section="progress">
-        <span className={s.bars} aria-hidden="true" style={{ "--seg": `${Math.max(3, Math.min(18, Math.floor(252 / Math.max(posts.length, 1)) - 3))}px` } as React.CSSProperties}>
-          {posts.map((item) => (
+        <span className={s.bars} aria-hidden="true" style={{ "--seg": `${Math.max(3, Math.min(18, Math.floor(252 / Math.max(tracked.length, 1)) - 3))}px` } as React.CSSProperties}>
+          {tracked.map((item) => (
             <i
               key={item.id}
               className={cn(item.status === "approved" && s.g, item.status === "adjustments" && s.c, item.status === "pending" && item.id === post?.id && s.now)}
@@ -119,7 +123,7 @@ export function ClientReview({ data, clientSlug, post, view, preview, exitHref, 
           ))}
         </span>
         <span>
-          {reviewed.length} {tr("de", "of")} {posts.length} {tr(reviewed.length === 1 ? "revisada" : "revisadas", "reviewed")}
+          {reviewed.length} {tr("de", "of")} {tracked.length} {tr(reviewed.length === 1 ? "revisada" : "revisadas", "reviewed")}
         </span>
       </div>
       <div className={s.by}>
@@ -158,7 +162,12 @@ export function ClientReview({ data, clientSlug, post, view, preview, exitHref, 
   /* ---------- Uma publicação ---------- */
   if (post) {
     const state = reviewState(post);
-    const approvalAvailable = hasCopyForApproval(post.copyText);
+    const blocker = approvalBlocker(post);
+    const approvalAvailable = blocker === null;
+    const waitingLabel =
+      blocker === "copy"
+        ? tr("Aguardando legenda", "Waiting for caption")
+        : tr("Aguardando arte", "Waiting for art");
     const pendingIndex = pending.findIndex((item) => item.id === post.id);
     const others = pending.filter((item) => item.id !== post.id);
     const nextPending = () => {
@@ -311,11 +320,12 @@ export function ClientReview({ data, clientSlug, post, view, preview, exitHref, 
                       size="lg"
                       onClick={approve}
                       disabled={preview || busy !== null || !approvalAvailable}
-                      title={approvalAvailable ? undefined : tr("A legenda ainda não chegou", "The caption hasn't arrived yet")}
+                      title={approvalAvailable ? undefined : waitingLabel}
                       data-action="approve"
+                      data-blocker={blocker ?? undefined}
                     >
-                      {busy === "approve" ? <Loader2 className="a-spin" /> : <Check strokeWidth={2.6} />}
-                      {tr("Aprovar", "Approve")}
+                      {busy === "approve" ? <Loader2 className="a-spin" /> : approvalAvailable ? <Check strokeWidth={2.6} /> : null}
+                      {approvalAvailable ? tr("Aprovar", "Approve") : waitingLabel}
                     </Button>
                   )}
                 </div>
@@ -354,7 +364,7 @@ export function ClientReview({ data, clientSlug, post, view, preview, exitHref, 
   }
 
   /* ---------- Tudo revisado ---------- */
-  if (posts.length > 0 && pending.length === 0 && view === null) {
+  if (reviewed.length > 0 && pending.length === 0 && view === null) {
     const stack = reviewed.filter((item) => postCoverUrl(item)).slice(0, 3);
     return (
       <div className={s.cv} data-component="client-review" data-view="finished">
@@ -401,7 +411,8 @@ export function ClientReview({ data, clientSlug, post, view, preview, exitHref, 
     title: item.title?.trim() ?? "",
     channel: item.channel,
     scheduledAt: item.scheduledAt,
-    state: reviewState(item),
+    // Em produção aparece em roxo, separado do que espera decisão do cliente.
+    state: item.status === "pending" && !isReadyForApproval(item) ? "design" : reviewState(item),
     cover: postCoverUrl(item),
     href: hrefFor(item.id),
   }));
@@ -444,6 +455,8 @@ export function ClientReview({ data, clientSlug, post, view, preview, exitHref, 
               <h1 className={s.hxl}>
                 {posts.length === 0
                   ? tr("Nenhuma publicação por aqui ainda.", "No posts here yet.")
+                  : pending.length === 0
+                    ? tr("Nada para revisar ainda.", "Nothing to review yet.")
                   : permissions.canApprove || preview
                     ? tr(
                         pending.length === 1 ? "1 publicação espera pela sua aprovação." : `${pending.length} publicações esperam pela sua aprovação.`,
@@ -454,6 +467,18 @@ export function ClientReview({ data, clientSlug, post, view, preview, exitHref, 
                         pending.length === 1 ? "1 post to review." : `${pending.length} posts to review.`
                       )}
               </h1>
+              {inProduction.length > 0 && (
+                <p className="a-t2 mt-3" data-section="in-production-note">
+                  {tr(
+                    inProduction.length === 1
+                      ? "1 publicação ainda está em produção e aparece no calendário."
+                      : `${inProduction.length} publicações ainda estão em produção e aparecem no calendário.`,
+                    inProduction.length === 1
+                      ? "1 post is still in production and shows in the calendar."
+                      : `${inProduction.length} posts are still in production and show in the calendar.`
+                  )}
+                </p>
+              )}
             </div>
             {pending.length > 0 && (
               <Button size="xl" onClick={() => onOpenPost(pending[0].id, "push")} data-action="start-review">
@@ -564,6 +589,7 @@ export function ClientReview({ data, clientSlug, post, view, preview, exitHref, 
                     ["client", tr("Para revisar", "To review")],
                     ["adjust", tr("Ajuste pedido", "Changes requested")],
                     ["ok", tr("Aprovada", "Approved")],
+                    ["design", tr("Em produção", "In production")],
                   ] as const
                 ).map(([state, label]) => (
                   <span key={state}>
