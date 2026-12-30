@@ -1,14 +1,21 @@
 version: 2
+# Limite 0: sem PRs de rotina. Correções de segurança não entram nesse limite.
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # @prisma/adapter-libsql 5.x só aceita @libsql/client até a 0.8.
+      # Remover esta regra na migração para o Prisma 7.
+      - dependency-name: "@libsql/client"
+        versions: [">=0.9.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 0
