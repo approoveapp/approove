@@ -29,7 +29,7 @@
     "@anthropic-ai/sdk": "0.132.1",
     "@auth/prisma-adapter": "^2.11.3",
     "@fancyapps/ui": "^5.0.36",
-    "@libsql/client": "^0.18.0",
+    "@libsql/client": "^0.8.1",
     "@prisma/adapter-libsql": "^5.22.0",
     "@prisma/client": "^5.22.0",
     "@radix-ui/react-avatar": "^1.3.5",

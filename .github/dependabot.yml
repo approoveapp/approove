@@ -8,6 +8,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # @prisma/adapter-libsql 5.x só aceita @libsql/client até a 0.8.
+      # Remover esta regra na migração para o Prisma 7.
+      - dependency-name: "@libsql/client"
+        versions: [">=0.9.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
